@@ -2,7 +2,7 @@
 
 Documento de modelagem de ameaças do app. Objetivo: mostrar quais dados existem, onde ficam, quem poderia atacá-los e o que foi feito para reduzir cada risco.
 
-> Status: projeto pessoal, uso de um único usuário. Revisado em dezembro/2026 (versão 1.1: assistente 100% offline, sem servidor).
+> Status: projeto pessoal, uso de um único usuário. Revisado em dezembro/2026 (versão 1.2: assistente 100% offline, sem servidor).
 
 ## 1. O que estamos protegendo
 
@@ -40,6 +40,7 @@ O app **não tem servidor nem faz chamadas de rede**: não há API, conta, login
 | T7 | Print, gravação de tela ou miniatura nos apps recentes vazando valores | Divulgação | Opção "Bloquear prints" liga o `FLAG_SECURE` do Android | Baixo |
 | T8 | Permissões desnecessárias ampliando a superfície de ataque | Elevação | Permissões de microfone, armazenamento externo e sobreposição de tela bloqueadas no `app.json` | Baixo |
 | T9 | Compartilhamento da retrospectiva expondo valores | Divulgação | Texto compartilhado não contém valores em reais | Baixo |
+| T10 | Foto de perfil expondo a galeria ou a câmera | Divulgação | Seletor de fotos do sistema (o app só recebe a foto escolhida); permissões de câmera, microfone e armazenamento bloqueadas; a cópia fica na pasta privada do app e é apagada ao trocar, remover ou sair | Baixo |
 
 ## 4. Decisões de segurança
 

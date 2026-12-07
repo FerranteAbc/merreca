@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
@@ -9,6 +9,7 @@ import { Card, EstadoVazio, Icone, IconeCirculo, Separador, TituloSecao } from '
 import { cacarAssinaturas, ignorarAssinatura, listarRecorrentes, type Recorrente, type SugestaoFixo } from '../../db/extras';
 import { espaco, fonte, raio, useDinheiro, useTema } from '../../tema';
 import { mesAtual } from '../../utils/formato';
+import { useFocoEDados } from '../../utils/recarregar';
 
 /** Seção "Fixos" da aba Planejar: gastos que se repetem todo mês + caçador de assinaturas. */
 export function Fixos() {
@@ -22,7 +23,7 @@ export function Fixos() {
     setFixos(await listarRecorrentes(db));
     setSugestoes(await cacarAssinaturas(db));
   }, [db]);
-  useFocusEffect(
+  useFocoEDados(
     useCallback(() => {
       carregar();
     }, [carregar]),

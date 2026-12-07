@@ -63,6 +63,7 @@ function Navegacao() {
         <Stack.Screen name="transacao" options={{ headerShown: false, presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="mais" options={{ headerShown: false }} />
         <Stack.Screen name="relatorio" options={{ headerShown: false }} />
+        <Stack.Screen name="evolucao" options={{ headerShown: false }} />
         <Stack.Screen name="categorias" options={{ title: 'Categorias' }} />
         <Stack.Screen name="categoria" options={{ title: 'Categoria', presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="servico" options={{ title: 'Serviço', presentation: 'modal', animation: 'slide_from_bottom' }} />

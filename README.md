@@ -20,7 +20,7 @@
 | Injeção | 100% das consultas SQL parametrizadas (auditado) |
 | Privacidade | 100% offline: nenhum servidor, nenhuma conta, nenhuma chamada de rede. Nada sai do celular, a não ser o backup cifrado que o usuário decidir compartilhar |
 
-Modelo de ameaças completo (STRIDE, 9 ameaças, mitigação e risco residual): **[SEGURANCA.md](SEGURANCA.md)** · Roteiro de pentest do APK: **[PENTEST.md](PENTEST.md)**
+Modelo de ameaças completo (STRIDE, 10 ameaças, mitigação e risco residual): **[SEGURANCA.md](SEGURANCA.md)** · Roteiro de pentest do APK: **[PENTEST.md](PENTEST.md)**
 
 ## Funcionalidades
 
@@ -89,6 +89,15 @@ O build é feito na nuvem da Expo (EAS Build), de graça. Não precisa de Androi
 - Fora do backup automático do Android (`allowBackup: false`)
 - Permissões desnecessárias bloqueadas (microfone, armazenamento externo, sobreposição de tela)
 - Ícone e nome próprios na tela do celular
+
+## Novidades da versão 1.2
+
+- **Gasto fixo lança na hora:** ao salvar um fixo cujo dia já passou, ele já aparece no extrato e na fatura, sem reabrir o app. Com o app aberto de um dia para o outro, os fixos do dia também entram sozinhos
+- **Ajustar fatura:** no cartão, o botão *Ajustar* deixa o total igual ao do app do banco. A diferença vira um lançamento "Ajuste de fatura", que pode ser editado ou apagado. O valor *usados de* abre a edição do limite
+- **Sua evolução:** nota de 0 a 100 (Ótimo, Bom, Atenção, Ruim) explicada em três partes: sobra do mês, comparação com a média dos 3 meses anteriores e limites respeitados. Mostra a nota mês a mês e o gráfico de entradas e saídas
+- **Foto de perfil:** escolhida pelo seletor de fotos do Android, sem pedir acesso à galeria inteira; a cópia fica só na pasta privada do app
+- **Mais temas:** 7 cores de destaque (Prata, Limão, Azul, Roxo, Rosa, Laranja, Menta) e 15 fundos, 3 deles animados (Aurora viva, Lava, Mar vivo). A animação para se o celular estiver com "reduzir movimento" ligado
+- **Tema claro:** ícones de categoria mais fortes (antes ficavam quase transparentes)
 
 ## Novidades da versão 0.6
 

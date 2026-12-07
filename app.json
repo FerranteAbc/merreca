@@ -2,7 +2,7 @@
   "expo": {
     "name": "Merreca",
     "slug": "merreca",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -17,13 +17,14 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.pedroferrante.merreca",
-      "versionCode": 2,
+      "versionCode": 3,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
-        "android.permission.SYSTEM_ALERT_WINDOW"
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.CAMERA"
       ]
     },
     "web": {
@@ -60,6 +61,14 @@
           "imageWidth": 200,
           "resizeMode": "contain",
           "backgroundColor": "#09090B"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Usamos suas fotos só para escolher a foto de perfil.",
+          "cameraPermission": false,
+          "microphonePermission": false
         }
       ]
     ],

@@ -9,7 +9,7 @@ import { mostrarToast } from '../components/Toast';
 import { Botao, Card, IconeCirculo, Segmentado } from '../components/ui';
 import type { TipoTransacao } from '../constants/categorias';
 import { listarCategorias, listarContas, listarServicos, type Categoria, type Conta, type Servico } from '../db/banco';
-import { excluirRecorrente, obterRecorrente, salvarRecorrente } from '../db/extras';
+import { excluirRecorrente, gerarRecorrentes, obterRecorrente, salvarRecorrente } from '../db/extras';
 import { espaco, fonte, raio, useTema } from '../tema';
 import { reagendarAvisos } from '../utils/notificacoes';
 import { textoParaCentavos } from '../utils/formato';
@@ -70,8 +70,10 @@ export default function TelaRecorrente() {
     if (categoriaId === null || contaId === null) return Alert.alert('Escolha a categoria e a conta');
     if (!(d >= 1 && d <= 31)) return Alert.alert('Dia inválido', 'Use um dia de 1 a 31.');
     await salvarRecorrente(db, { id, tipo, valorCentavos: centavos, categoriaId, servicoId, contaId, dia: d, descricao, ativa, jaPagoEsteMes: jaPago });
+    // lança na hora o que já venceu (antes só acontecia ao reabrir o app)
+    const lancados = await gerarRecorrentes(db);
     reagendarAvisos(db);
-    mostrarToast(id ? 'Gasto fixo atualizado' : 'Gasto fixo criado');
+    mostrarToast(lancados > 0 ? `Gasto fixo salvo e ${lancados === 1 ? 'lançado' : `${lancados} lançamentos feitos`}` : id ? 'Gasto fixo atualizado' : 'Gasto fixo criado');
     router.back();
   }
 

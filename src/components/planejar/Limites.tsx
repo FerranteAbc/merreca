@@ -1,4 +1,3 @@
-import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
@@ -12,6 +11,7 @@ import { BarraProgresso, Card, corDoUso, EstadoVazio, IconeCirculo, ModalValor, 
 import { definirOrcamento, listarCategorias, listarOrcamentos, type Categoria, type Orcamento } from '../../db/banco';
 import { espaco, fonte, useDinheiro, useTema } from '../../tema';
 import { mesAtual } from '../../utils/formato';
+import { useFocoEDados } from '../../utils/recarregar';
 
 /** Seção "Limites" da aba Planejar: limite mensal por categoria. */
 export function Limites() {
@@ -30,7 +30,7 @@ export function Limites() {
     setSemLimite(cats.filter((x) => !orc.some((o) => o.categoria_id === x.id)));
   }, [db, anoMes]);
 
-  useFocusEffect(
+  useFocoEDados(
     useCallback(() => {
       carregar();
     }, [carregar]),

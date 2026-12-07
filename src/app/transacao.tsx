@@ -30,11 +30,12 @@ import { dataISO, formatarData, formatarReais, textoParaCentavos } from '../util
 
 /** Célula de categoria: ganha a cor da categoria quando é escolhida. */
 function CelulaCategoria({ cat, ativa, indice, onPress }: { cat: Categoria; ativa: boolean; indice: number; onPress: () => void }) {
-  const { c } = useTema();
+  const { c, escuro } = useTema();
   return (
     <Animated.View entering={FadeIn.delay(indice * 25).duration(320)} style={{ width: '25%', alignItems: 'center', marginBottom: espaco.md }}>
       <Tocavel onPress={onPress} style={{ alignItems: 'center' }}>
-        <IconeCirculo icone={cat.icone} cor={ativa ? cat.cor : c.inativo} tamanho={54} />
+        {/* no claro, o cinza com ícone branco sumia: as não escolhidas ficam na cor da categoria, em tom suave */}
+        <IconeCirculo icone={cat.icone} cor={ativa || !escuro ? cat.cor : c.inativo} suave={!ativa && !escuro} tamanho={54} />
         <Texto
           variante="legenda"
           numberOfLines={1}

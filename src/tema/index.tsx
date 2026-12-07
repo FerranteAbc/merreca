@@ -62,14 +62,49 @@ export const temaEscuro: Cores = {
   sombra: '#000000',
 };
 
-export type Acento = 'prata' | 'limao';
+type CoresAcento = Pick<Cores, 'destaque' | 'sobreDestaque' | 'primaria' | 'primariaEscura'>;
 
-/** Cores de destaque. Prata combina com a logo; limão era o visual anterior. */
+/** Cores de destaque. Prata combina com a logo; limão era o visual original. */
+export const ACENTOS = {
+  prata: {
+    nome: 'Prata',
+    escuro: { destaque: '#E8E9EC', sobreDestaque: '#0B0B0D', primaria: '#6B717B', primariaEscura: '#2B2E33' },
+    claro: { destaque: '#1C1D20', sobreDestaque: '#FFFFFF', primaria: '#4B5059', primariaEscura: '#2B2E33' },
+  },
+  limao: { nome: 'Limão', escuro: null, claro: null },
+  azul: {
+    nome: 'Azul',
+    escuro: { destaque: '#6EA8FF', sobreDestaque: '#06122B', primaria: '#3B7BEA', primariaEscura: '#1E3A8A' },
+    claro: { destaque: '#2563EB', sobreDestaque: '#FFFFFF', primaria: '#2563EB', primariaEscura: '#1E40AF' },
+  },
+  roxo: {
+    nome: 'Roxo',
+    escuro: { destaque: '#B79CFF', sobreDestaque: '#170B33', primaria: '#8B5CF6', primariaEscura: '#4C1D95' },
+    claro: { destaque: '#7C3AED', sobreDestaque: '#FFFFFF', primaria: '#7C3AED', primariaEscura: '#5B21B6' },
+  },
+  rosa: {
+    nome: 'Rosa',
+    escuro: { destaque: '#FF8CC6', sobreDestaque: '#33081F', primaria: '#EC4899', primariaEscura: '#831843' },
+    claro: { destaque: '#DB2777', sobreDestaque: '#FFFFFF', primaria: '#DB2777', primariaEscura: '#9D174D' },
+  },
+  laranja: {
+    nome: 'Laranja',
+    escuro: { destaque: '#FFA552', sobreDestaque: '#2B1200', primaria: '#F97316', primariaEscura: '#9A3412' },
+    claro: { destaque: '#EA580C', sobreDestaque: '#FFFFFF', primaria: '#EA580C', primariaEscura: '#9A3412' },
+  },
+  menta: {
+    nome: 'Menta',
+    escuro: { destaque: '#5EEAD4', sobreDestaque: '#042F2B', primaria: '#14B8A6', primariaEscura: '#115E59' },
+    claro: { destaque: '#0D9488', sobreDestaque: '#FFFFFF', primaria: '#0D9488', primariaEscura: '#115E59' },
+  },
+} satisfies Record<string, { nome: string; escuro: CoresAcento | null; claro: CoresAcento | null }>;
+
+export type Acento = keyof typeof ACENTOS;
+
 function aplicarAcento(base: Cores, acento: Acento, escuro: boolean): Cores {
-  if (acento === 'limao') return base;
-  return escuro
-    ? { ...base, destaque: '#E8E9EC', sobreDestaque: '#0B0B0D', primaria: '#6B717B', primariaEscura: '#2B2E33' }
-    : { ...base, destaque: '#1C1D20', sobreDestaque: '#FFFFFF', primaria: '#4B5059', primariaEscura: '#2B2E33' };
+  const a = ACENTOS[acento] ?? ACENTOS.prata;
+  const cores = escuro ? a.escuro : a.claro;
+  return cores ? { ...base, ...cores } : base;
 }
 
 export const fonte = {
@@ -102,6 +137,8 @@ type ContextoTema = {
   setBloquearPrints: (v: boolean) => void;
   acento: Acento;
   setAcento: (a: Acento) => void;
+  foto: string | null;
+  setFoto: (uri: string | null) => void;
   pronto: boolean;
 };
 
@@ -118,6 +155,7 @@ export function TemaProvider({ children }: { children: React.ReactNode }) {
   const [fundoInicio, setFundoEstado] = useState('preto');
   const [bloquearPrints, setPrintsEstado] = useState(false);
   const [acento, setAcentoEstado] = useState<Acento>('prata');
+  const [foto, setFotoEstado] = useState<string | null>(null);
   const [pronto, setPronto] = useState(false);
 
   useEffect(() => {
@@ -128,7 +166,8 @@ export function TemaProvider({ children }: { children: React.ReactNode }) {
       setBloqueioEstado(a.bloqueio === '1');
       setFundoEstado(a.fundoInicio ?? 'preto');
       setPrintsEstado(a.bloquearPrints === '1');
-      if (a.acento === 'limao') setAcentoEstado('limao');
+      if (a.acento && a.acento in ACENTOS) setAcentoEstado(a.acento as Acento);
+      setFotoEstado(a.fotoPerfil || null);
       setPronto(true);
     });
   }, [db]);
@@ -179,6 +218,14 @@ export function TemaProvider({ children }: { children: React.ReactNode }) {
     [db],
   );
 
+  const setFoto = useCallback(
+    (uri: string | null) => {
+      setFotoEstado(uri);
+      definirAjuste(db, 'fotoPerfil', uri ?? '');
+    },
+    [db],
+  );
+
   const setAcento = useCallback(
     (v: Acento) => {
       setAcentoEstado(v);
@@ -206,9 +253,11 @@ export function TemaProvider({ children }: { children: React.ReactNode }) {
       setBloquearPrints,
       acento,
       setAcento,
+      foto,
+      setFoto,
       pronto,
     }),
-    [escuro, preferencia, setPreferencia, ocultarValores, setOcultarValores, nome, setNome, bloqueio, setBloqueio, fundoInicio, setFundoInicio, bloquearPrints, setBloquearPrints, acento, setAcento, pronto],
+    [escuro, preferencia, setPreferencia, ocultarValores, setOcultarValores, nome, setNome, bloqueio, setBloqueio, fundoInicio, setFundoInicio, bloquearPrints, setBloquearPrints, acento, setAcento, foto, setFoto, pronto],
   );
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>;
 }

@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo, useState } from 'react';
 import { FlatList, TextInput, View } from 'react-native';
@@ -11,6 +11,7 @@ import { BotaoCirculo, CabecalhoTela, Chips, ESPACO_MENU, EstadoVazio, Icone, Se
 import { listarTransacoesDoMes, type Transacao } from '../../db/banco';
 import { espaco, fonte, raio, sombraSuave, useDinheiro, useTema } from '../../tema';
 import { dataISO, mesAtual } from '../../utils/formato';
+import { useFocoEDados } from '../../utils/recarregar';
 
 type Filtro = 'todas' | 'despesa' | 'renda';
 
@@ -34,7 +35,7 @@ export default function TelaExtrato() {
   const [filtro, setFiltro] = useState<Filtro>('todas');
   const [busca, setBusca] = useState('');
 
-  useFocusEffect(
+  useFocoEDados(
     useCallback(() => {
       listarTransacoesDoMes(db, anoMes).then(setItens);
     }, [db, anoMes]),

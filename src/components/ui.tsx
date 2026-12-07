@@ -26,6 +26,20 @@ export function Icone({ nome, ...p }: { nome: string; size: number; color: strin
   return <MaterialCommunityIcons name={nome as NomeIcone} {...p} />;
 }
 
+/** Normaliza para #RRGGBB (aceita #RGB e #RRGGBBAA), para poder somar transparência no fim. */
+export function hex6(cor: string) {
+  const h = cor.trim();
+  if (/^#[0-9a-f]{3}$/i.test(h)) return '#' + [...h.slice(1)].map((x) => x + x).join('');
+  if (/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(h)) return h.slice(0, 7);
+  return '#8A8F98';
+}
+
+/** Mistura a cor com preto (0 = igual, 1 = preto). */
+export function escurecer(cor: string, quanto: number) {
+  const h = hex6(cor);
+  return '#' + [1, 3, 5].map((i) => Math.round(parseInt(h.slice(i, i + 2), 16) * (1 - quanto)).toString(16).padStart(2, '0')).join('');
+}
+
 /**
  * Círculo com ícone. "suave" = fundo clarinho na cor e ícone colorido (listas);
  * normal = fundo sólido e ícone branco (seleção).
@@ -41,18 +55,23 @@ export function IconeCirculo({
   tamanho?: number;
   suave?: boolean;
 }) {
+  const { escuro } = useTema();
+  const base = hex6(cor);
+  // No tema claro o fundo clarinho some no branco: usa fundo mais forte e ícone mais escuro.
+  const fundo = suave ? base + (escuro ? '26' : '3D') : base;
+  const corIcone = suave ? (escuro ? base : escurecer(base, 0.3)) : '#fff';
   return (
     <View
       style={{
         width: tamanho,
         height: tamanho,
         borderRadius: tamanho * 0.36,
-        backgroundColor: suave ? cor + '26' : cor,
+        backgroundColor: fundo,
         alignItems: 'center',
         justifyContent: 'center',
       }}
     >
-      <Icone nome={icone} size={tamanho * 0.52} color={suave ? cor : '#fff'} />
+      <Icone nome={icone} size={tamanho * 0.52} color={corIcone} />
     </View>
   );
 }
@@ -349,7 +368,7 @@ export function SeletorIconeCor(p: {
   onIcone: (i: string) => void;
   onCor: (c: string) => void;
 }) {
-  const { c } = useTema();
+  const { c, escuro } = useTema();
   return (
     <>
       <Texto variante="rotulo" style={{ marginTop: espaco.lg, marginBottom: espaco.sm }}>
@@ -391,7 +410,7 @@ export function SeletorIconeCor(p: {
             }}
             style={{ width: '16.66%', alignItems: 'center', marginBottom: 12 }}
           >
-            <IconeCirculo icone={i} cor={p.icone === i ? p.cor : c.inativo} tamanho={44} />
+            <IconeCirculo icone={i} cor={p.icone === i ? p.cor : escuro ? c.inativo : c.textoSec} suave={p.icone !== i && !escuro} tamanho={44} />
           </Tocavel>
         ))}
       </View>

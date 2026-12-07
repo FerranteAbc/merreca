@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
@@ -10,12 +10,13 @@ import { Texto } from '../components/Texto';
 import { Tocavel } from '../components/Tocavel';
 import { mostrarToast } from '../components/Toast';
 import { ValorAnimado } from '../components/ValorAnimado';
-import { BarraProgresso, Botao, BotaoCirculo, Card, EstadoVazio, IconeCirculo, Separador } from '../components/ui';
+import { BarraProgresso, Botao, BotaoCirculo, Card, EstadoVazio, Icone, IconeCirculo, Separador } from '../components/ui';
 import { listarContas, obterConta, type Conta } from '../db/banco';
-import { faturasDoCartao, transferir, type Fatura } from '../db/extras';
+import { ajustarFatura, faturasDoCartao, transferir, type Fatura } from '../db/extras';
 import { espaco, fonte, raio, useDinheiro, useTema } from '../tema';
 import { datasDaFatura, mesDaFatura, statusDaFatura, type StatusFatura } from '../utils/fatura';
 import { dataISO, textoParaCentavos } from '../utils/formato';
+import { useFocoEDados } from '../utils/recarregar';
 
 const ROTULO_STATUS: Record<StatusFatura, string> = {
   aberta: 'Aberta',
@@ -44,6 +45,8 @@ export default function TelaCartao() {
   const [pagando, setPagando] = useState(false);
   const [valorPagamento, setValorPagamento] = useState('');
   const [contaPagamento, setContaPagamento] = useState<number | null>(null);
+  const [ajustando, setAjustando] = useState(false);
+  const [valorAjuste, setValorAjuste] = useState('');
 
   const carregar = useCallback(async () => {
     const cc = await obterConta(db, Number(id));
@@ -57,7 +60,7 @@ export default function TelaCartao() {
     setContaPagamento((atual) => atual ?? cs[0]?.id ?? null);
   }, [db, id]);
 
-  useFocusEffect(
+  useFocoEDados(
     useCallback(() => {
       carregar();
     }, [carregar]),
@@ -89,6 +92,15 @@ export default function TelaCartao() {
     carregar();
   }
 
+  async function confirmarAjuste() {
+    const real = textoParaCentavos(valorAjuste);
+    if (!fatura || !cartao || real === null) return;
+    const dif = await ajustarFatura(db, cartao, fatura.mes, fatura.total, real);
+    setAjustando(false);
+    mostrarToast(dif === 0 ? 'A fatura já estava certa' : `Fatura ajustada (${dif > 0 ? '+' : '−'} ${dinheiro(Math.abs(dif))})`);
+    carregar();
+  }
+
   return (
     <View style={{ flex: 1, backgroundColor: c.fundo }}>
       <ScrollView contentContainerStyle={{ padding: espaco.md, paddingTop: insets.top + espaco.sm, paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
@@ -116,9 +128,12 @@ export default function TelaCartao() {
             <View style={{ marginTop: 10 }}>
               <BarraProgresso valor={usado} maximo={cartao.limite_centavos} cor="#fff" altura={6} />
             </View>
-            <Texto variante="legenda" cor="rgba(255,255,255,0.85)" style={{ marginTop: 6 }}>
-              {dinheiro(usado)} usados de {dinheiro(cartao.limite_centavos)}
-            </Texto>
+            <Tocavel onPress={() => router.push({ pathname: '/conta', params: { id: String(cartao.id) } })} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 }}>
+              <Texto variante="legenda" cor="rgba(255,255,255,0.85)">
+                {dinheiro(usado)} usados de {dinheiro(cartao.limite_centavos)}
+              </Texto>
+              <Icone nome="pencil-outline" size={13} color="rgba(255,255,255,0.85)" />
+            </Tocavel>
           </View>
         </Animated.View>
 
@@ -161,7 +176,21 @@ export default function TelaCartao() {
                   </Texto>
                 </View>
               </View>
-              <ValorAnimado centavos={fatura.total} variante="titulo" style={{ marginTop: 6 }} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 }}>
+                <ValorAnimado centavos={fatura.total} variante="titulo" />
+                <Tocavel
+                  onPress={() => {
+                    setValorAjuste((fatura.total / 100).toFixed(2).replace('.', ','));
+                    setAjustando(true);
+                  }}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: raio.total, backgroundColor: c.cardElevado, borderWidth: 1, borderColor: c.borda }}
+                >
+                  <Icone nome="tune-variant" size={15} color={c.texto} />
+                  <Texto variante="legenda" cor={c.texto} style={{ fontFamily: fonte.semi }}>
+                    Ajustar
+                  </Texto>
+                </Tocavel>
+              </View>
               <Texto variante="legenda" style={{ marginTop: 4 }}>
                 Fecha em {diaMes(datas.fechamento)} · vence em {diaMes(datas.vencimento)}
                 {fatura.pago > 0 ? ` · pago ${dinheiro(fatura.pago)}` : ''}
@@ -226,6 +255,31 @@ export default function TelaCartao() {
               })}
             </View>
             <Botao texto="Confirmar pagamento" icone="check" desativado={textoParaCentavos(valorPagamento) === null} onPress={pagar} />
+          </Pressable>
+        </Pressable>
+      </Modal>
+      {/* Ajustar fatura: deixa o total igual ao que aparece no app do banco */}
+      <Modal visible={ajustando} transparent animationType="fade" onRequestClose={() => setAjustando(false)} statusBarTranslucent>
+        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }} onPress={() => setAjustando(false)}>
+          <Pressable style={{ backgroundColor: c.card, borderTopLeftRadius: raio.lg, borderTopRightRadius: raio.lg, padding: espaco.lg, paddingBottom: espaco.xl }}>
+            <Texto variante="subtitulo">Ajustar fatura{fatura ? ` de ${nomeMes(fatura.mes)}` : ''}</Texto>
+            <Texto variante="legenda" style={{ marginTop: 6 }}>
+              Digite o valor que aparece no app do seu banco. A diferença entra como um lançamento &quot;Ajuste de fatura&quot;, que você pode editar ou apagar depois.
+            </Texto>
+            <TextInput
+              style={{ fontSize: 32, fontFamily: fonte.extra, color: c.texto, borderBottomWidth: 1.5, borderColor: c.borda, paddingVertical: espaco.sm, marginTop: espaco.md }}
+              value={valorAjuste}
+              onChangeText={setValorAjuste}
+              keyboardType="decimal-pad"
+              autoFocus
+              selectTextOnFocus
+            />
+            {fatura && textoParaCentavos(valorAjuste) !== null && textoParaCentavos(valorAjuste) !== fatura.total && (
+              <Texto variante="legenda" style={{ marginTop: espaco.sm }}>
+                Diferença: {(textoParaCentavos(valorAjuste)! > fatura.total ? '+ ' : '− ') + dinheiro(Math.abs(textoParaCentavos(valorAjuste)! - fatura.total))}
+              </Texto>
+            )}
+            <Botao texto="Salvar valor da fatura" icone="check" desativado={textoParaCentavos(valorAjuste) === null} onPress={confirmarAjuste} />
           </Pressable>
         </Pressable>
       </Modal>

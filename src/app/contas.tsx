@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -13,6 +13,7 @@ import { faturasDoCartao } from '../db/extras';
 import { espaco, raio, sombraSuave, useDinheiro, useTema } from '../tema';
 import { datasDaFatura, mesDaFatura } from '../utils/fatura';
 import { dataISO } from '../utils/formato';
+import { useFocoEDados } from '../utils/recarregar';
 
 type InfoCartao = { faturaAtual: number; vence: string };
 
@@ -23,7 +24,7 @@ export default function TelaContas() {
   const [contas, setContas] = useState<Conta[]>([]);
   const [infoCartoes, setInfoCartoes] = useState<Record<number, InfoCartao>>({});
 
-  useFocusEffect(
+  useFocoEDados(
     useCallback(() => {
       (async () => {
         const lista = await listarContas(db, true);

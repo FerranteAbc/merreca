@@ -1,9 +1,11 @@
 import { Redirect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { mostrarToast } from '../../components/Toast';
 import { gerarRecorrentes } from '../../db/extras';
 import { reagendarAvisos } from '../../utils/notificacoes';
+import { avisarMudancaDeDados } from '../../utils/recarregar';
 import { Tabs } from 'expo-router/tabs';
 import { BarraAbas } from '../../components/BarraAbas';
 import { useTema } from '../../tema';
@@ -15,10 +17,19 @@ export default function TabsLayout() {
   // ao abrir o app: lança os gastos fixos do dia e atualiza os lembretes
   useEffect(() => {
     if (!nome) return;
-    gerarRecorrentes(db).then((n) => {
-      if (n > 0) mostrarToast(n === 1 ? '1 gasto fixo lançado' : `${n} gastos fixos lançados`);
-    });
+    const lancar = () =>
+      gerarRecorrentes(db).then((n) => {
+        if (n === 0) return;
+        mostrarToast(n === 1 ? '1 gasto fixo lançado' : `${n} gastos fixos lançados`);
+        avisarMudancaDeDados(); // atualiza início, extrato e fatura na hora
+      });
+    lancar();
     reagendarAvisos(db);
+    // o app pode ficar aberto em segundo plano de um dia para o outro
+    const sub = AppState.addEventListener('change', (estado) => {
+      if (estado === 'active') lancar();
+    });
+    return () => sub.remove();
   }, [db, nome]);
 
   // Primeira vez abrindo o app: vai para a tela de boas-vindas

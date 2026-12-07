@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
@@ -9,6 +9,7 @@ import { mostrarToast } from '../Toast';
 import { BarraProgresso, Card, EstadoVazio, Icone, IconeCirculo, ModalValor } from '../ui';
 import { listarCaixinhas, movimentarCaixinha, previsaoCaixinha, type Caixinha } from '../../db/extras';
 import { espaco, fonte, raio, useDinheiro, useTema } from '../../tema';
+import { useFocoEDados } from '../../utils/recarregar';
 
 /** Seção "Caixinhas" da aba Planejar: objetivos com meta e progresso. */
 export function Caixinhas() {
@@ -21,7 +22,7 @@ export function Caixinhas() {
   const carregar = useCallback(() => {
     listarCaixinhas(db).then(setLista);
   }, [db]);
-  useFocusEffect(
+  useFocoEDados(
     useCallback(() => {
       carregar();
     }, [carregar]),

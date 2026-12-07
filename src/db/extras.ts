@@ -2,7 +2,7 @@
 // gastos fixos, caçador de assinaturas, caixinhas e "quem me deve".
 import type { SQLiteDatabase } from 'expo-sqlite';
 import type { TipoTransacao } from '../constants/categorias';
-import { mesDaFatura, somarMesesISO } from '../utils/fatura';
+import { datasDaFatura, mesDaFatura, somarMesesISO } from '../utils/fatura';
 import { dataISO, mesAtual } from '../utils/formato';
 import { normalizar } from '../utils/interpretar';
 import { adicionarTransacao, obterAjustes, definirAjuste, type DadosTransacao, type Transacao } from './banco';
@@ -124,6 +124,43 @@ export async function faturasDoCartao(
   // garante que a fatura atual aparece mesmo vazia
   pegar(mesDaFatura(dataISO(new Date()), cartao.dia_fechamento, cartao.dia_vencimento));
   return [...mapa.values()].sort((a, b) => a.mes.localeCompare(b.mes));
+}
+
+/** Uma data que cai dentro da fatura `mes`: hoje, se a fatura está aberta; senão, a véspera do fechamento. */
+export function dataDentroDaFatura(mes: string, diaFechamento: number, diaVencimento: number, hoje = new Date()) {
+  const h = dataISO(hoje);
+  if (mesDaFatura(h, diaFechamento, diaVencimento) === mes) return h;
+  const d = datasDaFatura(mes, diaFechamento, diaVencimento).fechamento;
+  d.setDate(d.getDate() - 1);
+  return dataISO(d);
+}
+
+/**
+ * Acerta o total de uma fatura para o valor que o banco mostra.
+ * Cria um lançamento "Ajuste de fatura" com a diferença: despesa se faltava gasto,
+ * crédito (receita) se o app estava acima. Devolve a diferença em centavos.
+ */
+export async function ajustarFatura(
+  db: SQLiteDatabase,
+  cartao: { id: number; dia_fechamento: number; dia_vencimento: number },
+  mes: string,
+  totalAtual: number,
+  totalReal: number,
+) {
+  const dif = totalReal - totalAtual;
+  if (dif === 0) return 0;
+  const tipo: TipoTransacao = dif > 0 ? 'despesa' : 'renda';
+  const nome = 'Ajuste de fatura';
+  let cat = await db.getFirstAsync<{ id: number }>('SELECT id FROM categorias WHERE nome = ? AND tipo = ?', [nome, tipo]);
+  if (!cat) {
+    const r = await db.runAsync('INSERT INTO categorias (nome, icone, cor, tipo) VALUES (?, ?, ?, ?)', [nome, 'tune-variant', '#8A8F98', tipo]);
+    cat = { id: r.lastInsertRowId };
+  }
+  await db.runAsync(
+    'INSERT INTO transacoes (tipo, valor_centavos, categoria_id, conta_id, data, comentario) VALUES (?, ?, ?, ?, ?, ?)',
+    [tipo, Math.abs(dif), cat.id, cartao.id, dataDentroDaFatura(mes, cartao.dia_fechamento, cartao.dia_vencimento), 'Diferença para o valor do banco'],
+  );
+  return dif;
 }
 
 // ======================= Gastos fixos (recorrentes) =======================

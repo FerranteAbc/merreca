@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -25,8 +25,12 @@ import {
 } from '../../db/banco';
 import { espaco, fonte, raio, sombraSuave, useDinheiro, useTema } from '../../tema';
 import { proximosVencimentos, totalAReceber, type Vencimento } from '../../db/extras';
-import { coresDoFundo } from '../../tema/fundos';
+import { obterFundo } from '../../tema/fundos';
+import { FundoGradiente } from '../../components/FundoGradiente';
+import { Avatar } from '../../components/Avatar';
 import { deslocarMes, mesAtual } from '../../utils/formato';
+import { useFocoEDados } from '../../utils/recarregar';
+import { corDaFaixa, evolucaoComNotas, ROTULO_FAIXA, type Nota } from '../../db/evolucao';
 
 const VAZIO: ResumoMes = { renda: 0, despesa: 0, porCategoria: [] };
 
@@ -40,7 +44,8 @@ function saudacao() {
 export default function TelaInicio() {
   const db = useSQLiteContext();
   const { c, escuro, nome, ocultarValores, setOcultarValores, fundoInicio } = useTema();
-  const coresFundo = coresDoFundo(fundoInicio);
+  const fundo = obterFundo(fundoInicio);
+  const coresFundo = fundo?.cores ?? null;
   const dinheiro = useDinheiro();
   const insets = useSafeAreaInsets();
   const [anoMes, setAnoMes] = useState(mesAtual());
@@ -52,8 +57,9 @@ export default function TelaInicio() {
   const [maior, setMaior] = useState<Transacao | null>(null);
   const [vencimentos, setVencimentos] = useState<Vencimento[]>([]);
   const [aReceber, setAReceber] = useState(0);
+  const [notas, setNotas] = useState<{ mes: string; nota: Nota }[]>([]);
 
-  useFocusEffect(
+  useFocoEDados(
     useCallback(() => {
       (async () => {
         setResumo(await resumoDoMes(db, anoMes));
@@ -65,6 +71,7 @@ export default function TelaInicio() {
         setMaior(await maiorGastoDoMes(db, anoMes));
         setVencimentos(await proximosVencimentos(db, 7));
         setAReceber(await totalAReceber(db));
+        setNotas(await evolucaoComNotas(db, 6));
       })();
     }, [db, anoMes]),
   );
@@ -92,7 +99,7 @@ export default function TelaInicio() {
       {/* Fundo colorido escolhido em Ajustes (some no "Preto") */}
       {coresFundo && (
         <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 440 }}>
-          <LinearGradient colors={coresFundo as [string, string, ...string[]]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0.35 }} style={{ flex: 1, opacity: escuro ? 0.85 : 0.5 }} />
+          <FundoGradiente fundo={fundo!} opacidade={escuro ? 0.85 : 0.5} />
           <LinearGradient colors={['transparent', c.fundo]} locations={[0.1, 0.92]} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
         </View>
       )}
@@ -100,9 +107,7 @@ export default function TelaInicio() {
       {/* Topo: avatar (abre ajustes) e olho (oculta valores) */}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: insets.top + espaco.sm }}>
         <Tocavel vibrar escala={0.9} onPress={() => router.push('/mais')} accessibilityLabel="Ajustes e perfil">
-          <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: c.card, borderWidth: 2, borderColor: c.destaque, alignItems: 'center', justifyContent: 'center' }}>
-            <Texto variante="subtitulo">{nome.charAt(0).toUpperCase()}</Texto>
-          </View>
+          <Avatar tamanho={52} />
         </Tocavel>
         <BotaoCirculo
           icone={ocultarValores ? 'eye-off-outline' : 'eye-outline'}
@@ -177,6 +182,38 @@ export default function TelaInicio() {
             </Tocavel>
           )}
         </ScrollView>
+      )}
+
+      {/* Nota do mês: abre a tela de evolução */}
+      {notas.length > 0 && (
+        <Animated.View entering={FadeInDown.delay(200).duration(320)}>
+          <Tocavel escala={0.98} onPress={() => router.push('/evolucao')} style={{ marginTop: espaco.md, backgroundColor: c.card, borderRadius: raio.lg, padding: espaco.md, flexDirection: 'row', alignItems: 'center', gap: espaco.md }}>
+            {(() => {
+              const n = notas[notas.length - 1].nota;
+              const cor = corDaFaixa(c, n.faixa);
+              const anterior = notas.length > 1 ? notas[notas.length - 2].nota.valor : null;
+              return (
+                <>
+                  <View style={{ width: 56, height: 56, borderRadius: 28, borderWidth: 4, borderColor: cor, alignItems: 'center', justifyContent: 'center' }}>
+                    <Texto variante="subtitulo">{n.valor}</Texto>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Texto variante="forte">Sua nota: {ROTULO_FAIXA[n.faixa]}</Texto>
+                    <Texto variante="legenda" style={{ marginTop: 2 }}>
+                      {anterior === null ? 'Veja sua evolução mês a mês' : n.valor >= anterior ? `Subiu ${n.valor - anterior} pts desde o mês passado` : `Caiu ${anterior - n.valor} pts desde o mês passado`}
+                    </Texto>
+                  </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 28 }}>
+                    {notas.map((x) => (
+                      <View key={x.mes} style={{ width: 5, height: Math.max(4, (28 * x.nota.valor) / 100), borderRadius: 3, backgroundColor: x === notas[notas.length - 1] ? cor : c.borda }} />
+                    ))}
+                  </View>
+                  <Icone nome="chevron-right" size={18} color={c.textoSec} />
+                </>
+              );
+            })()}
+          </Tocavel>
+        </Animated.View>
       )}
 
       {/* Próximos vencimentos */}

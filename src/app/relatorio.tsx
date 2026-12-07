@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -14,6 +14,7 @@ import { gastosPorServicoDetalhado, resumoDoMes, type GastoCategoria } from '../
 import { espaco, fonte, useDinheiro, useTema } from '../tema';
 import { empacotarBolhas } from '../utils/bolhas';
 import { mesAtual, nomeDoMes } from '../utils/formato';
+import { useFocoEDados } from '../utils/recarregar';
 
 type Visao = 'categorias' | 'servicos';
 const ALTURA_BOLHAS = 300;
@@ -31,7 +32,7 @@ export default function TelaRelatorio() {
   const [largura, setLargura] = useState(0);
   const [selecionado, setSelecionado] = useState<number | null>(null);
 
-  useFocusEffect(
+  useFocoEDados(
     useCallback(() => {
       (async () => {
         const r = await resumoDoMes(db, anoMes);

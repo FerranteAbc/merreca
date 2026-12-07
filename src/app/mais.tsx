@@ -14,7 +14,9 @@ import { apagarDados, definirAjuste, obterAjustes, todasTransacoes } from '../db
 import { pedirPermissao, reagendarAvisos } from '../utils/notificacoes';
 import { bancoEstaCifrado } from '../db/cifra';
 import { FUNDOS } from '../tema/fundos';
-import { espaco, fonte, raio, useTema, type Acento, type PreferenciaTema } from '../tema';
+import { ACENTOS, espaco, fonte, raio, useTema, type Acento, type PreferenciaTema } from '../tema';
+import { Avatar } from '../components/Avatar';
+import { apagarFotoPerfil, escolherFotoPerfil } from '../utils/fotoPerfil';
 
 /** Cada opção é um cartão arredondado separado (estilo lista de perfil). */
 function Opcao({ icone, texto, detalhe, onPress, direita, perigo }: {
@@ -65,7 +67,7 @@ function Secao({ titulo }: { titulo: string }) {
 export default function TelaAjustes() {
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
-  const { c, nome, setNome, preferencia, setPreferencia, ocultarValores, setOcultarValores, bloqueio, setBloqueio, fundoInicio, setFundoInicio, bloquearPrints, setBloquearPrints, acento, setAcento } = useTema();
+  const { c, escuro, nome, setNome, preferencia, setPreferencia, ocultarValores, setOcultarValores, bloqueio, setBloqueio, fundoInicio, setFundoInicio, bloquearPrints, setBloquearPrints, acento, setAcento, foto, setFoto } = useTema();
   const [nomeLocal, setNomeLocal] = useState(nome);
   const [editandoNome, setEditandoNome] = useState(false);
   const [numeros, setNumeros] = useState({ transacoes: 0, contas: 0, limites: 0 });
@@ -100,6 +102,33 @@ export default function TelaAjustes() {
       ),
     ];
     await Share.share({ title: 'despesas.csv', message: linhas.join('\n') });
+  }
+
+  async function trocarFoto() {
+    const escolher = async () => {
+      try {
+        const uri = await escolherFotoPerfil(foto);
+        if (uri) {
+          setFoto(uri);
+          mostrarToast('Foto atualizada');
+        }
+      } catch {
+        mostrarToast('Não foi possível abrir a galeria', 'erro');
+      }
+    };
+    if (!foto) return escolher();
+    Alert.alert('Foto de perfil', undefined, [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Remover foto',
+        style: 'destructive',
+        onPress: () => {
+          apagarFotoPerfil(foto);
+          setFoto(null);
+        },
+      },
+      { text: 'Escolher outra', onPress: escolher },
+    ]);
   }
 
   async function alternarBloqueio(ligar: boolean) {
@@ -149,6 +178,8 @@ export default function TelaAjustes() {
           // com bloqueio ligado, confirma que é você antes de apagar
           if (bloqueio && !(await autenticar('Confirme para apagar seus dados'))) return;
           await apagarDados(db);
+          apagarFotoPerfil(foto);
+          setFoto(null);
           setBloqueio(false);
           setOcultarValores(false);
           setNome('');
@@ -184,16 +215,25 @@ export default function TelaAjustes() {
       {/* Perfil */}
       <View style={{ alignItems: 'center', marginTop: espaco.md }}>
         <Animated.View entering={FadeIn.duration(320)}>
-          <LinearGradient
-            colors={[c.destaque, c.primaria, c.primariaEscura]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={{ width: 120, height: 120, borderRadius: 60, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <Texto variante="destaque" cor={c.sobreDestaque} style={{ fontSize: 50 }}>
-              {nome.charAt(0).toUpperCase()}
-            </Texto>
-          </LinearGradient>
+          <Tocavel vibrar escala={0.95} onPress={trocarFoto} accessibilityLabel="Trocar foto de perfil">
+            {foto ? (
+              <Avatar tamanho={120} borda={3} />
+            ) : (
+              <LinearGradient
+                colors={[c.destaque, c.primaria, c.primariaEscura]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={{ width: 120, height: 120, borderRadius: 60, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Texto variante="destaque" cor={c.sobreDestaque} style={{ fontSize: 50 }}>
+                  {nome.charAt(0).toUpperCase()}
+                </Texto>
+              </LinearGradient>
+            )}
+            <View style={{ position: 'absolute', right: 2, bottom: 2, width: 36, height: 36, borderRadius: 18, backgroundColor: c.card, borderWidth: 2, borderColor: c.fundo, alignItems: 'center', justifyContent: 'center' }}>
+              <Icone nome="camera-outline" size={18} color={c.texto} />
+            </View>
+          </Tocavel>
         </Animated.View>
         <Tocavel onPress={() => setEditandoNome(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: espaco.md }}>
           {editandoNome ? (
@@ -240,16 +280,26 @@ export default function TelaAjustes() {
         <Texto variante="forte" style={{ marginBottom: espaco.sm }}>
           Cor de destaque
         </Texto>
-        <Segmentado<Acento>
-          opcoes={[
-            { valor: 'prata', rotulo: 'Prata' },
-            { valor: 'limao', rotulo: 'Verde-limão' },
-          ]}
-          valor={acento}
-          onChange={setAcento}
-          fundo={c.fundo}
-          corAtiva={c.cardElevado}
-        />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
+          {(Object.keys(ACENTOS) as Acento[]).map((id) => {
+            const ativo = id === acento;
+            const a = ACENTOS[id];
+            const amostra = (escuro ? a.escuro : a.claro)?.destaque ?? c.destaque;
+            const cor = id === 'limao' ? '#C6F24E' : amostra;
+            return (
+              <Tocavel key={id} onPress={() => setAcento(id)} style={{ alignItems: 'center', gap: 6 }} accessibilityLabel={`Cor ${a.nome}`}>
+                <View style={{ padding: 3, borderRadius: 26, borderWidth: 2, borderColor: ativo ? c.texto : 'transparent' }}>
+                  <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: cor, borderWidth: 1, borderColor: c.borda, alignItems: 'center', justifyContent: 'center' }}>
+                    {ativo && <Icone nome="check" size={20} color={id === 'limao' ? '#0E1A15' : (escuro ? a.escuro : a.claro)?.sobreDestaque ?? '#fff'} />}
+                  </View>
+                </View>
+                <Texto variante="legenda" cor={ativo ? c.texto : c.textoSec} style={{ fontFamily: ativo ? fonte.negrito : fonte.medio }}>
+                  {a.nome}
+                </Texto>
+              </Tocavel>
+            );
+          })}
+        </ScrollView>
       </View>
       <View style={{ backgroundColor: c.card, borderRadius: raio.lg, padding: espaco.md, marginBottom: 10 }}>
         <Texto variante="forte" style={{ marginBottom: espaco.sm }}>
@@ -267,6 +317,11 @@ export default function TelaAjustes() {
                     <View style={{ width: 58, height: 58, borderRadius: 18, backgroundColor: '#09090B', borderWidth: 1, borderColor: c.borda }} />
                   )}
                 </View>
+                {f.animado && (
+                  <View style={{ position: 'absolute', top: 0, right: 0, backgroundColor: c.texto, borderRadius: 10, padding: 3 }}>
+                    <Icone nome="motion-play-outline" size={12} color={c.fundo} />
+                  </View>
+                )}
                 <Texto variante="legenda" cor={ativo ? c.texto : c.textoSec} style={{ fontFamily: ativo ? fonte.negrito : fonte.medio }}>
                   {f.nome}
                 </Texto>
