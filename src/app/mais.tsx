@@ -1,0 +1,343 @@
+import { LinearGradient } from 'expo-linear-gradient';
+import { router, useFocusEffect } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useCallback, useState } from 'react';
+import { Alert, ScrollView, Share, Switch, TextInput, View } from 'react-native';
+import Animated, { FadeInDown, FadeIn } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Texto } from '../components/Texto';
+import { Tocavel } from '../components/Tocavel';
+import { autenticar, biometriaDisponivel } from '../components/Bloqueio';
+import { mostrarToast } from '../components/Toast';
+import { BotaoCirculo, Icone, Segmentado } from '../components/ui';
+import { apagarDados, definirAjuste, obterAjustes, todasTransacoes } from '../db/banco';
+import { pedirPermissao, reagendarAvisos } from '../utils/notificacoes';
+import { bancoEstaCifrado } from '../db/cifra';
+import { FUNDOS } from '../tema/fundos';
+import { espaco, fonte, raio, useTema, type Acento, type PreferenciaTema } from '../tema';
+
+/** Cada opção é um cartão arredondado separado (estilo lista de perfil). */
+function Opcao({ icone, texto, detalhe, onPress, direita, perigo }: {
+  icone: string;
+  texto: string;
+  detalhe?: string;
+  onPress?: () => void;
+  direita?: React.ReactNode;
+  perigo?: boolean;
+}) {
+  const { c } = useTema();
+  return (
+    <Tocavel
+      escala={0.98}
+      disabled={!onPress}
+      onPress={onPress}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: espaco.md,
+        backgroundColor: c.card,
+        borderRadius: raio.lg,
+        paddingHorizontal: espaco.lg,
+        paddingVertical: 18,
+        marginBottom: 10,
+      }}
+    >
+      <Icone nome={icone} size={24} color={perigo ? c.despesa : c.texto} />
+      <View style={{ flex: 1 }}>
+        <Texto variante="subtitulo" cor={perigo ? c.despesa : c.texto} style={{ fontFamily: fonte.semi }}>
+          {texto}
+        </Texto>
+        {detalhe && <Texto variante="legenda" style={{ marginTop: 2 }}>{detalhe}</Texto>}
+      </View>
+      {direita ?? (onPress && <Icone nome="chevron-right" size={22} color={c.textoSec} />)}
+    </Tocavel>
+  );
+}
+
+function Secao({ titulo }: { titulo: string }) {
+  return (
+    <Texto variante="subtitulo" sec style={{ marginTop: espaco.lg, marginBottom: espaco.sm, marginLeft: 4, fontFamily: fonte.semi }}>
+      {titulo}
+    </Texto>
+  );
+}
+
+export default function TelaAjustes() {
+  const db = useSQLiteContext();
+  const insets = useSafeAreaInsets();
+  const { c, nome, setNome, preferencia, setPreferencia, ocultarValores, setOcultarValores, bloqueio, setBloqueio, fundoInicio, setFundoInicio, bloquearPrints, setBloquearPrints, acento, setAcento } = useTema();
+  const [nomeLocal, setNomeLocal] = useState(nome);
+  const [editandoNome, setEditandoNome] = useState(false);
+  const [numeros, setNumeros] = useState({ transacoes: 0, contas: 0, limites: 0 });
+  const [lembreteDiario, setLembreteDiario] = useState(false);
+  const [avisoVencimentos, setAvisoVencimentos] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      (async () => {
+        const n = async (sql: string) => (await db.getFirstAsync<{ n: number }>(sql))?.n ?? 0;
+        setNumeros({
+          transacoes: await n('SELECT COUNT(*) AS n FROM transacoes'),
+          contas: await n('SELECT COUNT(*) AS n FROM contas WHERE ativa = 1'),
+          limites: await n('SELECT COUNT(*) AS n FROM orcamentos'),
+        });
+        const aj = await obterAjustes(db);
+        setLembreteDiario(aj.lembreteDiario === '1');
+        setAvisoVencimentos(aj.avisoVencimentos === '1');
+      })();
+    }, [db]),
+  );
+
+  async function exportarCSV() {
+    const itens = await todasTransacoes(db);
+    if (itens.length === 0) return Alert.alert('Nada para exportar', 'Você ainda não tem transações.');
+    // aspas escapadas para o CSV não quebrar com comentários que tenham ; ou "
+    const campo = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const linhas = [
+      'data;tipo;categoria;servico;conta;valor;comentario',
+      ...itens.map((t) =>
+        [t.data, t.tipo, campo(t.categoria_nome), campo(t.servico_nome ?? ''), campo(t.conta_nome ?? ''), (t.valor_centavos / 100).toFixed(2).replace('.', ','), campo(t.comentario ?? '')].join(';'),
+      ),
+    ];
+    await Share.share({ title: 'despesas.csv', message: linhas.join('\n') });
+  }
+
+  async function alternarBloqueio(ligar: boolean) {
+    if (ligar && !(await biometriaDisponivel())) {
+      mostrarToast('Cadastre digital ou senha no celular primeiro', 'erro');
+      return;
+    }
+    // pede a digital também para desligar, assim ninguém tira o bloqueio sem ser você
+    if (!(await autenticar(ligar ? 'Confirme para ativar o bloqueio' : 'Confirme para desativar o bloqueio'))) return;
+    setBloqueio(ligar);
+    mostrarToast(ligar ? 'Bloqueio ativado' : 'Bloqueio desativado');
+  }
+
+  async function alternarAviso(chave: 'lembreteDiario' | 'avisoVencimentos', ligar: boolean) {
+    if (ligar && !(await pedirPermissao())) {
+      mostrarToast('Permita as notificações nas configurações do celular', 'erro');
+      return;
+    }
+    await definirAjuste(db, chave, ligar ? '1' : '0');
+    if (chave === 'lembreteDiario') setLembreteDiario(ligar);
+    else setAvisoVencimentos(ligar);
+    await reagendarAvisos(db);
+    if (ligar) mostrarToast(chave === 'lembreteDiario' ? 'Lembrete às 21h ativado' : 'Avisos de vencimento ativados');
+  }
+
+  function sair() {
+    Alert.alert('Sair', 'Você volta para a tela de boas-vindas. Quer manter seus lançamentos neste celular?', [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Sair e manter dados',
+        onPress: () => {
+          setNome('');
+          router.replace('/boas-vindas');
+        },
+      },
+      { text: 'Apagar tudo', style: 'destructive', onPress: confirmarApagar },
+    ]);
+  }
+
+  function confirmarApagar() {
+    Alert.alert('Apagar todos os dados?', 'Transações, limites e saldos serão apagados. Isso não pode ser desfeito.', [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Apagar',
+        style: 'destructive',
+        onPress: async () => {
+          // com bloqueio ligado, confirma que é você antes de apagar
+          if (bloqueio && !(await autenticar('Confirme para apagar seus dados'))) return;
+          await apagarDados(db);
+          setBloqueio(false);
+          setOcultarValores(false);
+          setNome('');
+          router.replace('/boas-vindas');
+        },
+      },
+    ]);
+  }
+
+  function salvarNome() {
+    setEditandoNome(false);
+    const n = nomeLocal.trim();
+    if (n && n !== nome) {
+      setNome(n);
+      mostrarToast('Nome atualizado');
+    } else setNomeLocal(nome);
+  }
+
+  const estatistica = (valor: number, rotulo: string, icone: string, i: number) => (
+    <Animated.View key={rotulo} entering={FadeInDown.delay(200 + i * 70).duration(320)} style={{ flex: 1, backgroundColor: c.card, borderRadius: raio.lg, padding: espaco.md }}>
+      <Icone nome={icone} size={22} color={c.destaque} />
+      <Texto variante="titulo" style={{ marginTop: espaco.sm }}>
+        {valor}
+      </Texto>
+      <Texto variante="rotulo">{rotulo}</Texto>
+    </Animated.View>
+  );
+
+  return (
+    <ScrollView contentContainerStyle={{ padding: espaco.md, paddingTop: insets.top + espaco.sm, paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
+      <BotaoCirculo icone="chevron-left" rotulo="Voltar" onPress={() => router.back()} />
+
+      {/* Perfil */}
+      <View style={{ alignItems: 'center', marginTop: espaco.md }}>
+        <Animated.View entering={FadeIn.duration(320)}>
+          <LinearGradient
+            colors={[c.destaque, c.primaria, c.primariaEscura]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={{ width: 120, height: 120, borderRadius: 60, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Texto variante="destaque" cor={c.sobreDestaque} style={{ fontSize: 50 }}>
+              {nome.charAt(0).toUpperCase()}
+            </Texto>
+          </LinearGradient>
+        </Animated.View>
+        <Tocavel onPress={() => setEditandoNome(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: espaco.md }}>
+          {editandoNome ? (
+            <TextInput
+              value={nomeLocal}
+              onChangeText={setNomeLocal}
+              onEndEditing={salvarNome}
+              autoFocus
+              maxLength={24}
+              style={{ fontFamily: fonte.extra, fontSize: 28, color: c.texto, textAlign: 'center', minWidth: 160, padding: 0 }}
+            />
+          ) : (
+            <>
+              <Texto variante="titulo" style={{ fontSize: 28 }}>
+                {nome}
+              </Texto>
+              <Icone nome="pencil-outline" size={18} color={c.textoSec} />
+            </>
+          )}
+        </Tocavel>
+      </View>
+
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: espaco.lg }}>
+        {estatistica(numeros.transacoes, 'Transações', 'swap-horizontal', 0)}
+        {estatistica(numeros.contas, 'Contas', 'wallet-outline', 1)}
+        {estatistica(numeros.limites, 'Limites', 'bullseye-arrow', 2)}
+      </View>
+
+      <Secao titulo="Aparência" />
+      <View style={{ backgroundColor: c.card, borderRadius: raio.lg, padding: espaco.md, marginBottom: 10 }}>
+        <Segmentado<PreferenciaTema>
+          opcoes={[
+            { valor: 'escuro', rotulo: 'Escuro' },
+            { valor: 'claro', rotulo: 'Claro' },
+            { valor: 'sistema', rotulo: 'Automático' },
+          ]}
+          valor={preferencia}
+          onChange={setPreferencia}
+          fundo={c.fundo}
+          corAtiva={c.cardElevado}
+        />
+      </View>
+      <View style={{ backgroundColor: c.card, borderRadius: raio.lg, padding: espaco.md, marginBottom: 10 }}>
+        <Texto variante="forte" style={{ marginBottom: espaco.sm }}>
+          Cor de destaque
+        </Texto>
+        <Segmentado<Acento>
+          opcoes={[
+            { valor: 'prata', rotulo: 'Prata' },
+            { valor: 'limao', rotulo: 'Verde-limão' },
+          ]}
+          valor={acento}
+          onChange={setAcento}
+          fundo={c.fundo}
+          corAtiva={c.cardElevado}
+        />
+      </View>
+      <View style={{ backgroundColor: c.card, borderRadius: raio.lg, padding: espaco.md, marginBottom: 10 }}>
+        <Texto variante="forte" style={{ marginBottom: espaco.sm }}>
+          Fundo da tela inicial
+        </Texto>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
+          {FUNDOS.map((f) => {
+            const ativo = f.id === fundoInicio;
+            return (
+              <Tocavel key={f.id} onPress={() => setFundoInicio(f.id)} style={{ alignItems: 'center', gap: 6 }}>
+                <View style={{ padding: 3, borderRadius: 22, borderWidth: 2, borderColor: ativo ? c.destaque : 'transparent' }}>
+                  {f.cores ? (
+                    <LinearGradient colors={f.cores as [string, string, ...string[]]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 58, height: 58, borderRadius: 18 }} />
+                  ) : (
+                    <View style={{ width: 58, height: 58, borderRadius: 18, backgroundColor: '#09090B', borderWidth: 1, borderColor: c.borda }} />
+                  )}
+                </View>
+                <Texto variante="legenda" cor={ativo ? c.texto : c.textoSec} style={{ fontFamily: ativo ? fonte.negrito : fonte.medio }}>
+                  {f.nome}
+                </Texto>
+              </Tocavel>
+            );
+          })}
+        </ScrollView>
+      </View>
+      <Opcao
+        icone={ocultarValores ? 'eye-off-outline' : 'eye-outline'}
+        texto="Ocultar valores"
+        direita={<Switch value={ocultarValores} onValueChange={setOcultarValores} trackColor={{ true: c.primaria, false: c.borda }} thumbColor="#fff" />}
+      />
+
+      <Secao titulo="Lembretes" />
+      <Opcao
+        icone="bell-ring-outline"
+        texto="Lembrete diário"
+        detalhe="Às 21h: registrou seus gastos de hoje?"
+        direita={<Switch value={lembreteDiario} onValueChange={(v) => alternarAviso('lembreteDiario', v)} trackColor={{ true: c.primaria, false: c.borda }} thumbColor="#fff" />}
+      />
+      <Opcao
+        icone="calendar-clock"
+        texto="Avisos de vencimento"
+        detalhe="Na véspera dos gastos fixos e das faturas"
+        direita={<Switch value={avisoVencimentos} onValueChange={(v) => alternarAviso('avisoVencimentos', v)} trackColor={{ true: c.primaria, false: c.borda }} thumbColor="#fff" />}
+      />
+
+      <Secao titulo="Segurança" />
+      <Opcao
+        icone="fingerprint"
+        texto="Bloquear com digital"
+        detalhe="Pede digital, rosto ou senha ao abrir o app"
+        direita={<Switch value={bloqueio} onValueChange={alternarBloqueio} trackColor={{ true: c.primaria, false: c.borda }} thumbColor="#fff" />}
+      />
+
+      <Opcao
+        icone="cellphone-screenshot"
+        texto="Bloquear prints da tela"
+        detalhe="Também esconde o app na tela de recentes"
+        direita={<Switch value={bloquearPrints} onValueChange={setBloquearPrints} trackColor={{ true: c.primaria, false: c.borda }} thumbColor="#fff" />}
+      />
+      <Opcao
+        icone={bancoEstaCifrado() ? 'database-lock-outline' : 'database-alert-outline'}
+        texto={bancoEstaCifrado() ? 'Banco de dados cifrado' : 'Banco sem criptografia'}
+        detalhe={bancoEstaCifrado() ? 'SQLCipher (AES-256), chave no Android Keystore' : 'No Expo Go não há SQLCipher. No APK fica cifrado.'}
+        direita={<Icone nome={bancoEstaCifrado() ? 'check-decagram' : 'information-outline'} size={22} color={bancoEstaCifrado() ? c.renda : c.alerta} />}
+      />
+
+      <Secao titulo="Organização" />
+      <Opcao icone="shape-outline" texto="Categorias" onPress={() => router.push('/categorias')} />
+      <Opcao icone="wallet-outline" texto="Contas e cartões" onPress={() => router.push('/contas')} />
+      <Opcao icone="account-cash-outline" texto="Quem me deve" onPress={() => router.push('/dividas')} />
+      <Opcao icone="bullseye-arrow" texto="Limites por categoria" onPress={() => router.push({ pathname: '/orcamentos', params: { aba: 'limites' } })} />
+      <Opcao icone="piggy-bank-outline" texto="Caixinhas" onPress={() => router.push({ pathname: '/orcamentos', params: { aba: 'caixinhas' } })} />
+      <Opcao icone="calendar-refresh-outline" texto="Gastos fixos" onPress={() => router.push({ pathname: '/orcamentos', params: { aba: 'fixos' } })} />
+      <Opcao icone="chart-bubble" texto="Relatório do mês" onPress={() => router.push('/relatorio')} />
+
+      <Secao titulo="Dados" />
+      <Opcao icone="party-popper" texto={`Retrospectiva ${new Date().getFullYear()}`} detalhe="Seu ano em slides" onPress={() => router.push('/retrospectiva')} />
+      <Opcao icone="database-lock-outline" texto="Backup criptografado" detalhe="Salvar ou restaurar com senha" onPress={() => router.push('/backup')} />
+      <Opcao icone="file-delimited-outline" texto="Exportar planilha" detalhe="CSV para Excel ou Google Planilhas" onPress={exportarCSV} />
+      <Opcao icone="shield-check-outline" texto="Privacidade" detalhe="Seus dados ficam só neste celular e fora do backup automático do Android" />
+
+      <View style={{ marginTop: espaco.lg }}>
+        <Opcao icone="logout" texto="Sair" detalhe="Volta para a tela de boas-vindas" perigo onPress={sair} />
+      </View>
+
+      <Texto variante="legenda" style={{ textAlign: 'center', marginTop: espaco.md }}>
+        Merreca · v0.8
+      </Texto>
+    </ScrollView>
+  );
+}

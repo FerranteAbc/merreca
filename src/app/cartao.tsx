@@ -1,0 +1,234 @@
+import * as Haptics from 'expo-haptics';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useCallback, useMemo, useState } from 'react';
+import { Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ItemTransacao } from '../components/ItemTransacao';
+import { Texto } from '../components/Texto';
+import { Tocavel } from '../components/Tocavel';
+import { mostrarToast } from '../components/Toast';
+import { ValorAnimado } from '../components/ValorAnimado';
+import { BarraProgresso, Botao, BotaoCirculo, Card, EstadoVazio, IconeCirculo, Separador } from '../components/ui';
+import { listarContas, obterConta, type Conta } from '../db/banco';
+import { faturasDoCartao, transferir, type Fatura } from '../db/extras';
+import { espaco, fonte, raio, useDinheiro, useTema } from '../tema';
+import { datasDaFatura, mesDaFatura, statusDaFatura, type StatusFatura } from '../utils/fatura';
+import { dataISO, textoParaCentavos } from '../utils/formato';
+
+const ROTULO_STATUS: Record<StatusFatura, string> = {
+  aberta: 'Aberta',
+  fechada: 'Fechada',
+  paga: 'Paga',
+  vencida: 'Vencida',
+  futura: 'Próxima',
+};
+
+const nomeMes = (mes: string) => {
+  const [a, m] = mes.split('-').map(Number);
+  return new Date(a, m - 1, 1).toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }).replace('.', '');
+};
+const diaMes = (d: Date) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '');
+
+export default function TelaCartao() {
+  const db = useSQLiteContext();
+  const { c } = useTema();
+  const dinheiro = useDinheiro();
+  const insets = useSafeAreaInsets();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const [cartao, setCartao] = useState<Conta | null>(null);
+  const [faturas, setFaturas] = useState<Fatura[]>([]);
+  const [mesSel, setMesSel] = useState<string | null>(null);
+  const [contas, setContas] = useState<Conta[]>([]);
+  const [pagando, setPagando] = useState(false);
+  const [valorPagamento, setValorPagamento] = useState('');
+  const [contaPagamento, setContaPagamento] = useState<number | null>(null);
+
+  const carregar = useCallback(async () => {
+    const cc = await obterConta(db, Number(id));
+    if (!cc) return router.back();
+    setCartao(cc);
+    const fs = await faturasDoCartao(db, cc);
+    setFaturas(fs);
+    setMesSel((atual) => atual ?? mesDaFatura(dataISO(new Date()), cc.dia_fechamento, cc.dia_vencimento));
+    const cs = (await listarContas(db)).filter((x) => x.tipo === 'conta');
+    setContas(cs);
+    setContaPagamento((atual) => atual ?? cs[0]?.id ?? null);
+  }, [db, id]);
+
+  useFocusEffect(
+    useCallback(() => {
+      carregar();
+    }, [carregar]),
+  );
+
+  const fatura = useMemo(() => faturas.find((f) => f.mes === mesSel) ?? null, [faturas, mesSel]);
+  if (!cartao) return null;
+
+  const usado = -cartao.saldo_centavos;
+  const disponivel = cartao.limite_centavos - usado;
+  const status = fatura ? statusDaFatura(fatura.mes, cartao.dia_fechamento, cartao.dia_vencimento, fatura.total, fatura.pago) : 'aberta';
+  const datas = fatura ? datasDaFatura(fatura.mes, cartao.dia_fechamento, cartao.dia_vencimento) : null;
+  const falta = fatura ? Math.max(fatura.total - fatura.pago, 0) : 0;
+  const corStatus = { aberta: c.primaria, fechada: c.alerta, paga: c.renda, vencida: c.despesa, futura: c.textoSec }[status];
+
+  async function pagar() {
+    const centavos = textoParaCentavos(valorPagamento);
+    if (!fatura || !cartao || centavos === null || contaPagamento === null) return;
+    await transferir(db, {
+      de: contaPagamento,
+      para: cartao.id,
+      valorCentavos: centavos,
+      data: dataISO(new Date()),
+      fatura: fatura.mes,
+      descricao: `Fatura ${cartao.nome}`,
+    });
+    setPagando(false);
+    mostrarToast('Pagamento registrado');
+    carregar();
+  }
+
+  return (
+    <View style={{ flex: 1, backgroundColor: c.fundo }}>
+      <ScrollView contentContainerStyle={{ padding: espaco.md, paddingTop: insets.top + espaco.sm, paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <BotaoCirculo icone="chevron-left" rotulo="Voltar" onPress={() => router.back()} />
+          <BotaoCirculo icone="pencil-outline" rotulo="Editar cartão" onPress={() => router.push({ pathname: '/conta', params: { id: String(cartao.id) } })} />
+        </View>
+
+        {/* Cartão desenhado */}
+        <Animated.View
+          entering={FadeInDown.duration(350)}
+          style={{ marginTop: espaco.md, borderRadius: raio.lg, padding: espaco.lg, backgroundColor: cartao.cor, minHeight: 170, justifyContent: 'space-between' }}
+        >
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Texto variante="subtitulo" cor="#fff">
+              {cartao.nome}
+            </Texto>
+            <IconeCirculo icone="contactless-payment" cor="rgba(255,255,255,0.25)" tamanho={36} />
+          </View>
+          <View>
+            <Texto variante="legenda" cor="rgba(255,255,255,0.85)">
+              Limite disponível
+            </Texto>
+            <ValorAnimado centavos={disponivel} cor="#fff" style={{ fontSize: 30 }} />
+            <View style={{ marginTop: 10 }}>
+              <BarraProgresso valor={usado} maximo={cartao.limite_centavos} cor="#fff" altura={6} />
+            </View>
+            <Texto variante="legenda" cor="rgba(255,255,255,0.85)" style={{ marginTop: 6 }}>
+              {dinheiro(usado)} usados de {dinheiro(cartao.limite_centavos)}
+            </Texto>
+          </View>
+        </Animated.View>
+
+        {/* Meses das faturas */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: espaco.md, marginHorizontal: -espaco.md }} contentContainerStyle={{ paddingHorizontal: espaco.md, gap: espaco.sm }}>
+          {faturas.map((f) => {
+            const ativo = f.mes === mesSel;
+            return (
+              <Tocavel
+                key={f.mes}
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  setMesSel(f.mes);
+                }}
+                style={{
+                  paddingHorizontal: 16,
+                  paddingVertical: 9,
+                  borderRadius: raio.total,
+                  backgroundColor: ativo ? c.texto : c.card,
+                  borderWidth: 1,
+                  borderColor: ativo ? c.texto : c.borda,
+                }}
+              >
+                <Texto variante="rotulo" cor={ativo ? c.fundo : c.texto} style={{ fontFamily: fonte.semi, textTransform: 'capitalize' }}>
+                  {nomeMes(f.mes)}
+                </Texto>
+              </Tocavel>
+            );
+          })}
+        </ScrollView>
+
+        {fatura && datas && (
+          <Animated.View key={fatura.mes} entering={FadeIn.duration(250)}>
+            <Card style={{ marginTop: espaco.md }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Texto variante="rotulo">Fatura de {nomeMes(fatura.mes)}</Texto>
+                <View style={{ backgroundColor: corStatus + '22', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
+                  <Texto variante="legenda" cor={corStatus} style={{ fontFamily: fonte.negrito }}>
+                    {ROTULO_STATUS[status]}
+                  </Texto>
+                </View>
+              </View>
+              <ValorAnimado centavos={fatura.total} variante="titulo" style={{ marginTop: 6 }} />
+              <Texto variante="legenda" style={{ marginTop: 4 }}>
+                Fecha em {diaMes(datas.fechamento)} · vence em {diaMes(datas.vencimento)}
+                {fatura.pago > 0 ? ` · pago ${dinheiro(fatura.pago)}` : ''}
+              </Texto>
+              {falta > 0 && status !== 'futura' && (
+                <Botao
+                  texto={`Pagar ${dinheiro(falta)}`}
+                  icone="cash-check"
+                  onPress={() => {
+                    setValorPagamento((falta / 100).toFixed(2).replace('.', ','));
+                    setPagando(true);
+                  }}
+                />
+              )}
+            </Card>
+
+            <Card style={{ paddingVertical: 4 }}>
+              {fatura.transacoes.length === 0 ? (
+                <EstadoVazio icone="credit-card-check-outline" titulo="Nenhuma compra nesta fatura" />
+              ) : (
+                fatura.transacoes.map((t, i) => (
+                  <View key={t.id}>
+                    {i > 0 && <Separador />}
+                    <ItemTransacao t={t} />
+                  </View>
+                ))
+              )}
+            </Card>
+          </Animated.View>
+        )}
+      </ScrollView>
+
+      {/* Pagar fatura: escolhe de qual conta sai o dinheiro */}
+      <Modal visible={pagando} transparent animationType="fade" onRequestClose={() => setPagando(false)} statusBarTranslucent>
+        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }} onPress={() => setPagando(false)}>
+          <Pressable style={{ backgroundColor: c.card, borderTopLeftRadius: raio.lg, borderTopRightRadius: raio.lg, padding: espaco.lg, paddingBottom: espaco.xl }}>
+            <Texto variante="subtitulo">Pagar fatura</Texto>
+            <TextInput
+              style={{ fontSize: 32, fontFamily: fonte.extra, color: c.texto, borderBottomWidth: 1.5, borderColor: c.borda, paddingVertical: espaco.sm, marginTop: espaco.md }}
+              value={valorPagamento}
+              onChangeText={setValorPagamento}
+              keyboardType="decimal-pad"
+            />
+            <Texto variante="rotulo" style={{ marginTop: espaco.md, marginBottom: espaco.sm }}>
+              Sai de qual conta?
+            </Texto>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.sm }}>
+              {contas.map((x) => {
+                const ativo = x.id === contaPagamento;
+                return (
+                  <Tocavel
+                    key={x.id}
+                    onPress={() => setContaPagamento(x.id)}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: raio.total, borderWidth: 1.5, borderColor: ativo ? x.cor : c.borda, backgroundColor: ativo ? x.cor + '1F' : c.fundo }}
+                  >
+                    <IconeCirculo icone={x.icone} cor={x.cor} tamanho={24} />
+                    <Texto variante="rotulo" cor={c.texto} style={{ fontFamily: ativo ? fonte.negrito : fonte.medio }}>
+                      {x.nome}
+                    </Texto>
+                  </Tocavel>
+                );
+              })}
+            </View>
+            <Botao texto="Confirmar pagamento" icone="check" desativado={textoParaCentavos(valorPagamento) === null} onPress={pagar} />
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </View>
+  );
+}
