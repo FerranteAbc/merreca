@@ -1,16 +1,15 @@
 import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, FadeInUp, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Texto } from '../../components/Texto';
 import { Tocavel } from '../../components/Tocavel';
 import { BotaoCirculo, CabecalhoTela, Icone, IconeCirculo } from '../../components/ui';
 import {
   excluirTransacao,
-  gastosPorServico,
   listarContas,
   listarOrcamentos,
   listarTodasCategorias,
@@ -35,35 +34,9 @@ type Mensagem =
   | { id: string; autor: 'voce' | 'ia'; texto: string }
   | { id: string; autor: 'registro'; transacao: Transacao; desfeito?: boolean; extra?: string };
 
-// Endereço do seu backend (pasta server/). Fica no arquivo .env.
-// NUNCA coloque a chave da API de IA aqui: tudo que está no app pode ser extraído do APK.
-const URL_IA = process.env.EXPO_PUBLIC_IA_URL;
-const TOKEN_APP = process.env.EXPO_PUBLIC_APP_TOKEN;
-
 // exemplos de registro preenchem a caixa de texto; perguntas são enviadas direto
 const EXEMPLOS_REGISTRO = ['uber 27', 'mercado 154,90 no nubank', 'tênis 600 em 3x', 'pizza 120 dividido com João e Maria', 'recebi 1500 de salário'];
-const EXEMPLOS_PERGUNTA = ['Onde mais gastei este mês?', 'Quanto gastei?', 'Como estou nos limites?'];
-
-function Digitando() {
-  const { c } = useTema();
-  return (
-    <Animated.View entering={FadeIn} style={{ flexDirection: 'row', gap: 5, alignSelf: 'flex-start', backgroundColor: c.card, padding: 14, borderRadius: 18, borderBottomLeftRadius: 4 }}>
-      {[0, 1, 2].map((i) => (
-        <Ponto key={i} atraso={i * 150} />
-      ))}
-    </Animated.View>
-  );
-}
-
-function Ponto({ atraso }: { atraso: number }) {
-  const { c } = useTema();
-  const y = useSharedValue(0);
-  useEffect(() => {
-    y.value = withDelay(atraso, withRepeat(withSequence(withTiming(1, { duration: 400 }), withTiming(0, { duration: 400 })), -1));
-  }, [atraso, y]);
-  const estilo = useAnimatedStyle(() => ({ opacity: 0.35 + y.value * 0.65 })); // pisca suave, sem pular
-  return <Animated.View style={[{ width: 7, height: 7, borderRadius: 4, backgroundColor: c.textoSec }, estilo]} />;
-}
+const EXEMPLOS_PERGUNTA = ['Onde mais gastei este mês?', 'Quanto gastei com uber?', 'Como estou nos limites?', 'Gastei mais que no mês passado?'];
 
 /** Cartão mostrado quando um gasto é registrado pela conversa. */
 function CartaoRegistro({ m, onDesfazer }: { m: Extract<Mensagem, { autor: 'registro' }>; onDesfazer: () => void }) {
@@ -129,7 +102,6 @@ export default function TelaAssistente() {
   const teclado = useTecladoAberto();
   const lista = useRef<FlatList<Mensagem>>(null);
   const [texto, setTexto] = useState('');
-  const [carregando, setCarregando] = useState(false);
   const [mensagens, setMensagens] = useState<Mensagem[]>([]);
   const dados = useRef<{ categorias: Categoria[]; servicos: (Servico & { tipo: 'despesa' | 'renda' })[]; contas: Conta[] }>({
     categorias: [],
@@ -153,31 +125,32 @@ export default function TelaAssistente() {
   const add = (m: Mensagem) => setMensagens((atual) => [...atual, m]);
   const responder = (t: string) => add({ id: novoId('ia'), autor: 'ia', texto: t });
 
-  /** Resumo curto dos últimos 3 meses, limites e saldos. Só isso vai para a IA, não o extrato completo. */
-  async function montarContexto() {
-    const linhas: string[] = [];
-    for (let i = 0; i < 3; i++) {
-      const m = deslocarMes(mesAtual(), -i);
-      const r = await resumoDoMes(db, m);
-      const cats = r.porCategoria.map((x) => `${x.nome}: ${formatarReais(x.total)}`).join('; ');
-      linhas.push(`${nomeDoMes(m)} — renda ${formatarReais(r.renda)}, despesas ${formatarReais(r.despesa)}` + (cats ? ` (${cats})` : ''));
-    }
-    const orc = await listarOrcamentos(db, mesAtual());
-    if (orc.length) linhas.push('Limites deste mês: ' + orc.map((o) => `${o.nome} ${formatarReais(o.gasto_centavos)} de ${formatarReais(o.limite_centavos)}`).join('; '));
-    const servicos = await gastosPorServico(db, mesAtual());
-    if (servicos.length) linhas.push('Principais serviços/lugares deste mês: ' + servicos.map((x) => `${x.nome} ${formatarReais(x.total)}`).join('; '));
-    const contas = await listarContas(db);
-    linhas.push('Saldo das contas: ' + contas.map((x) => `${x.nome}${x.tipo === 'cartao' ? ' (cartão, valor usado)' : ''} ${formatarReais(x.saldo_centavos)}`).join('; '));
-    return linhas.join('\n');
-  }
-
-  /** Respostas que o app sabe dar sozinho, sem IA. */
+  /** Respostas que o app sabe dar sozinho, a partir dos dados do celular. */
   async function respostaLocal(pergunta: string): Promise<string | null> {
     const p = normalizar(pergunta);
     const r = await resumoDoMes(db, mesAtual());
+    const mes = nomeDoMes(mesAtual()).split(' ')[0];
+
+    // "quanto gastei com uber?" / "quanto foi no mercado?": procura serviço ou categoria citados
+    if (/quanto|gastei|gasto/.test(p)) {
+      const { servicos, categorias } = dados.current;
+      const contem = (nome: string) => new RegExp(`(^|[^a-z0-9])${normalizar(nome).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`).test(p);
+      const serv = [...servicos].sort((a, b) => b.nome.length - a.nome.length).find((x) => contem(x.nome));
+      const cat = serv ? undefined : categorias.find((x) => x.tipo === 'despesa' && contem(x.nome));
+      if (serv || cat) {
+        const linha = await db.getFirstAsync<{ total: number; vezes: number }>(
+          `SELECT COALESCE(SUM(valor_centavos), 0) AS total, COUNT(*) AS vezes FROM transacoes
+            WHERE tipo = 'despesa' AND substr(data, 1, 7) = ? AND ${serv ? 'servico_id' : 'categoria_id'} = ?`,
+          [mesAtual(), (serv ?? cat)!.id],
+        );
+        const nome = (serv ?? cat)!.nome;
+        if (!linha?.vezes) return `Nenhum gasto com ${nome} em ${mes}.`;
+        return `Em ${mes} você gastou ${formatarReais(linha.total)} com ${nome}, em ${linha.vezes} ${linha.vezes === 1 ? 'lançamento' : 'lançamentos'}.`;
+      }
+    }
     if (/limite|orcamento/.test(p)) {
       const orc = await listarOrcamentos(db, mesAtual());
-      if (!orc.length) return 'Você ainda não tem limites. Crie na aba Orçamentos.';
+      if (!orc.length) return 'Você ainda não tem limites. Crie na aba Planejar.';
       return orc
         .map((o) => `${o.nome}: ${formatarReais(o.gasto_centavos)} de ${formatarReais(o.limite_centavos)} (${Math.round((o.gasto_centavos / o.limite_centavos) * 100)}%)`)
         .join('\n');
@@ -197,39 +170,16 @@ export default function TelaAssistente() {
       return `Saldo nas contas: ${formatarReais(contas.reduce((s, x) => s + x.saldo_centavos, 0))}\n` + contas.map((x) => `${x.nome}: ${formatarReais(x.saldo_centavos)}`).join('\n');
     }
     if (/quanto|gastei|gastos|resumo/.test(p)) {
-      return `Em ${nomeDoMes(mesAtual()).split(' ')[0]} você gastou ${formatarReais(r.despesa)} e recebeu ${formatarReais(r.renda)}.` + (r.porCategoria[0] ? ` O maior gasto foi com ${r.porCategoria[0].nome}.` : '');
+      return `Em ${mes} você gastou ${formatarReais(r.despesa)} e recebeu ${formatarReais(r.renda)}.` + (r.porCategoria[0] ? ` O maior gasto foi com ${r.porCategoria[0].nome}.` : '');
     }
     return null;
   }
 
-  async function perguntarIA(historico: Mensagem[]) {
-    setCarregando(true);
-    try {
-      const conversa = historico
-        .filter((m): m is Extract<Mensagem, { texto: string }> => m.autor !== 'registro')
-        .slice(-8)
-        .map((m) => ({ role: m.autor === 'voce' ? 'user' : 'assistant', content: m.texto }));
-      const resposta = await fetch(URL_IA!, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-App-Token': TOKEN_APP ?? '' },
-        body: JSON.stringify({ resumo: await montarContexto(), mensagens: conversa }),
-      });
-      if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
-      const json = (await resposta.json()) as { resposta?: string };
-      responder(json.resposta ?? 'Não consegui responder agora.');
-    } catch {
-      responder('Não consegui falar com o servidor da IA. Confira sua internet e o endereço no .env.');
-    } finally {
-      setCarregando(false);
-    }
-  }
-
   async function enviar(entrada = texto.trim()) {
-    if (!entrada || carregando) return;
+    if (!entrada) return;
     setTexto('');
     const minha: Mensagem = { id: novoId('voce'), autor: 'voce', texto: entrada };
-    const historico = [...mensagens, minha];
-    setMensagens(historico);
+    setMensagens((atual) => [...atual, minha]);
 
     // 1) é um registro? ("uber 27" — aceita vários, um por linha)
     if (!ehPergunta(entrada)) {
@@ -257,14 +207,13 @@ export default function TelaAssistente() {
       }
     }
 
-    // 2) pergunta: IA se estiver configurada, senão respostas do próprio app
-    if (URL_IA) return perguntarIA(historico);
+    // 2) pergunta: o próprio app responde, sem internet
     const local = await respostaLocal(entrada);
     setTimeout(
       () =>
         responder(
           local ??
-            'Para registrar, escreva o gasto e o valor, como "uber 27" ou "almoço 32 no nubank". Para perguntas abertas, ligue a IA (veja o README).',
+            'Ainda não sei responder isso. Para registrar, escreva o gasto e o valor, como "uber 27" ou "almoço 32 no nubank". Para perguntar, tente "quanto gastei com uber?", "onde mais gastei?" ou "como estou nos limites?".',
         ),
       350,
     );
@@ -354,7 +303,6 @@ export default function TelaAssistente() {
               </Animated.View>
             );
           }}
-          ListFooterComponent={carregando ? <Digitando /> : undefined}
         />
       )}
 
@@ -383,7 +331,7 @@ export default function TelaAssistente() {
         <Tocavel
           vibrar
           onPress={() => enviar()}
-          disabled={carregando || !texto.trim()}
+          disabled={!texto.trim()}
           style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: texto.trim() ? c.destaque : c.borda, alignItems: 'center', justifyContent: 'center' }}
         >
           <Icone nome="arrow-up" size={22} color={texto.trim() ? c.sobreDestaque : c.textoSec} />

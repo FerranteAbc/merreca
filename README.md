@@ -16,9 +16,9 @@
 | Vazamento pela tela | **FLAG_SECURE** opcional (bloqueia prints, gravação e miniatura nos recentes) |
 | Superfície de ataque | `allowBackup=false` e permissões de microfone, armazenamento e sobreposição bloqueadas |
 | Injeção | 100% das consultas SQL parametrizadas (auditado) |
-| Segredos | A chave da API de IA nunca vai para o app: fica como *secret* num Cloudflare Worker |
+| Privacidade | 100% offline: nenhum servidor, nenhuma conta, nenhuma chamada de rede. Nada sai do celular, a não ser o backup cifrado que o usuário decidir compartilhar |
 
-Modelo de ameaças completo (STRIDE, 12 ameaças, mitigação e risco residual): **[SEGURANCA.md](SEGURANCA.md)** · Roteiro de pentest do backend: **[PENTEST.md](PENTEST.md)**
+Modelo de ameaças completo (STRIDE, 9 ameaças, mitigação e risco residual): **[SEGURANCA.md](SEGURANCA.md)** · Roteiro de pentest do APK: **[PENTEST.md](PENTEST.md)**
 
 ## Funcionalidades
 
@@ -57,8 +57,8 @@ Contas e cartões de crédito (fatura, fechamento, parcelas), extrato com busca,
 - **Serviços e lugares** dentro das categorias (Spotify, YouTube Music, Bilhete Único, Cartão TOP, Wellhub, iFood...). Ao escolher um, o app já preenche o último valor pago. Dá para criar os seus (toque em "Outro") e editar segurando o dedo
 - **Fundo da tela inicial:** Preto, Aurora, Neon, Oceano, Pôr do sol ou Galáxia (Ajustes → Aparência)
 - **Sair:** volta para as boas-vindas mantendo os dados ou apagando tudo
-- **Assistente (registro por conversa):** escreva "uber 27", "mercado 154,90 no nubank", "almoço 32 ontem" ou "recebi 1500 de salário" e ele registra sozinho, descobrindo categoria, serviço, conta e data. Cada registro aparece com os botões Editar e Desfazer. Funciona sem internet e sem IA (o interpretador fica em `src/utils/interpretar.ts`)
-- **Perguntas:** "quanto gastei?", "onde mais gastei?", "como estou nos limites?" são respondidas pelo próprio app. Com a IA ligada, dá para perguntar qualquer coisa
+- **Assistente (registro por conversa):** escreva "uber 27", "mercado 154,90 no nubank", "almoço 32 ontem" ou "recebi 1500 de salário" e ele registra sozinho, descobrindo categoria, serviço, conta e data. Cada registro aparece com os botões Editar e Desfazer. Funciona sem internet (o interpretador fica em `src/utils/interpretar.ts`)
+- **Perguntas:** "quanto gastei?", "quanto gastei com uber?", "onde mais gastei?", "como estou nos limites?", "gastei mais que no mês passado?" e "qual meu saldo?" são respondidas pelo próprio app, com os dados do celular
 - **Relatório em bolhas:** cada bolha é uma categoria (ou serviço), do tamanho do gasto. Toque numa bolha para ver o valor
 - **Exportar CSV** para abrir no Excel ou Google Planilhas
 
@@ -115,8 +115,8 @@ src/
     (tabs)/                 ← abas inferiores
       index.tsx             ← Início (dashboard)
       transacoes.tsx        ← Extrato
-      orcamentos.tsx        ← Orçamentos
-      assistente.tsx        ← Chat com a IA
+      orcamentos.tsx        ← Planejar (limites, caixinhas, fixos)
+      assistente.tsx        ← Assistente offline (registra e responde)
     transacao.tsx           ← Nova transação / editar (?id=)
     servico.tsx             ← criar/editar serviço ou lugar
     categorias.tsx, categoria.tsx  ← lista e formulário de categorias
@@ -138,8 +138,6 @@ src/
   utils/interpretar.ts      ← entende "uber 27", "tênis 600 em 3x"...
   utils/notificacoes.ts     ← lembretes locais
   utils/formato.ts          ← R$, datas, conversão de valores
-server/
-  worker.js                 ← backend da IA (guarda a chave da API)
 ```
 
 ### Decisões importantes
@@ -148,35 +146,6 @@ server/
 - **Consultas sempre com parâmetros (`?`)**, nunca concatenando texto, o que evita SQL injection.
 - **Migrações com `PRAGMA user_version`.** Para mudar o banco no futuro, aumente `VERSAO_ATUAL` em `banco.ts` e adicione um bloco `if (versao < 2) { ... }`. Assim, quem já tem dados não perde nada.
 - **Categorias ficam no banco**, então dá para criar telas de "editar categoria" depois sem mexer no código.
-
-## Assistente de IA
-
-O app **não** fala direto com a API de IA. Se a chave ficasse dentro do app, qualquer pessoa conseguiria extraí-la do APK.
-O fluxo é este:
-
-```
-App  ──(resumo dos gastos + pergunta)──▶  Cloudflare Worker  ──(chave secreta)──▶  API do Claude
-```
-
-Só um **resumo dos últimos 3 meses** (totais por categoria) é enviado, nunca o extrato completo nem os comentários.
-
-### Configurar
-
-1. Crie uma conta em [console.anthropic.com](https://console.anthropic.com), coloque créditos e gere uma chave de API.
-2. Crie uma conta grátis na [Cloudflare](https://dash.cloudflare.com).
-3. Na pasta `server/`:
-   ```bash
-   npx wrangler login
-   npx wrangler secret put ANTHROPIC_API_KEY   # cole a chave
-   npx wrangler secret put APP_TOKEN           # invente um texto aleatório longo
-   npx wrangler deploy
-   ```
-   O deploy mostra a URL (ex.: `https://app-despesas-ia.seu-usuario.workers.dev`).
-4. Na raiz do projeto, copie `.env.example` para `.env` e preencha com a URL e o mesmo `APP_TOKEN`.
-5. Reinicie o `npx expo start`.
-
-> O `APP_TOKEN` também fica dentro do app, então é só uma barreira leve. Para uso pessoal resolve, mas ative um
-> limite de requisições (Rate Limiting) no painel da Cloudflare e defina um limite de gasto no console da Anthropic.
 
 ## Próximos passos sugeridos
 
