@@ -6,11 +6,11 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Texto } from '../components/Texto';
 import { Tocavel } from '../components/Tocavel';
-import { Botao, EstadoVazio, IconeCirculo } from '../components/ui';
+import { BarraProgresso, Botao, EstadoVazio, IconeCirculo } from '../components/ui';
 import { EditorEvento } from '../components/EditorEvento';
 import { listarEventos, type Evento } from '../db/eventos';
 import { espaco, raio, useDinheiro, useTema } from '../tema';
-import { formatarData } from '../utils/formato';
+import { dataISO, formatarData } from '../utils/formato';
 import { useFocoEDados } from '../utils/recarregar';
 
 export default function TelaEventos() {
@@ -40,8 +40,17 @@ export default function TelaEventos() {
             {e.nome}
           </Texto>
           <Texto variante="legenda" style={{ marginTop: 2 }}>
-            {e.qtd ? `${e.qtd} ${e.qtd === 1 ? 'lançamento' : 'lançamentos'}${e.inicio ? ` · ${formatarData(e.inicio)}${e.fim && e.fim !== e.inicio ? ` a ${formatarData(e.fim)}` : ''}` : ''}` : 'Nenhum lançamento ainda'}
+            {e.data_inicio && dataISO(new Date()) < e.data_inicio
+              ? `Começa em ${formatarData(e.data_inicio)}`
+              : e.qtd
+                ? `${e.qtd} ${e.qtd === 1 ? 'lançamento' : 'lançamentos'}${e.inicio ? ` · ${formatarData(e.inicio)}${e.fim && e.fim !== e.inicio ? ` a ${formatarData(e.fim)}` : ''}` : ''}`
+                : 'Nenhum lançamento ainda'}
           </Texto>
+          {!!e.orcamento_centavos && (
+            <View style={{ marginTop: 6 }}>
+              <BarraProgresso valor={e.total} maximo={e.orcamento_centavos} cor={e.total > e.orcamento_centavos ? c.despesa : e.cor} altura={5} />
+            </View>
+          )}
         </View>
         <Texto variante="forte">{dinheiro(e.total)}</Texto>
       </Tocavel>
@@ -55,7 +64,7 @@ export default function TelaEventos() {
     <View style={{ flex: 1, backgroundColor: c.fundo }}>
       <ScrollView contentContainerStyle={{ padding: espaco.md, paddingBottom: insets.bottom + 120 }}>
         {eventos.length === 0 ? (
-          <EstadoVazio icone="airplane" titulo="Nenhum evento ainda" texto="Crie um evento (viagem, aniversário, reforma) e marque os gastos nele ao registrar. Aqui aparece quanto custou no total." />
+          <EstadoVazio icone="airplane" titulo="Nenhuma viagem ainda" texto="Crie uma viagem ou evento (aniversário, reforma), defina um orçamento e as datas, e marque os gastos nele ao registrar. Aqui aparece quanto custou e quanto ainda dá para gastar por dia." />
         ) : (
           <>
             {ativos.map(cartao)}
@@ -69,7 +78,7 @@ export default function TelaEventos() {
         )}
       </ScrollView>
       <View style={{ position: 'absolute', left: espaco.md, right: espaco.md, bottom: insets.bottom + espaco.md }}>
-        <Botao texto="Novo evento" icone="plus" onPress={() => setCriando(true)} />
+        <Botao texto="Nova viagem ou evento" icone="plus" onPress={() => setCriando(true)} />
       </View>
       <EditorEvento
         visivel={criando}

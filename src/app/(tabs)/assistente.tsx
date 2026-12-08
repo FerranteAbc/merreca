@@ -27,6 +27,7 @@ import { deslocarMes, formatarData, formatarReais, mesAtual, nomeDoMes } from '.
 import { ehPergunta, interpretar, normalizar } from '../../utils/interpretar';
 import { useTecladoAberto } from '../../utils/teclado';
 import { AreaTeclado } from '../../components/AreaTeclado';
+import { resumoPatrimonio } from '../../db/patrimonio';
 
 /** id único para mensagens da conversa */
 const novoId = (prefixo = 'm') => `${prefixo}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -131,6 +132,11 @@ export default function TelaAssistente() {
     const p = normalizar(pergunta);
     const r = await resumoDoMes(db, mesAtual());
     const mes = nomeDoMes(mesAtual()).split(' ')[0];
+
+    if (/patrimonio|quanto tenho|meu patrimonio/.test(p)) {
+      const r = await resumoPatrimonio(db);
+      return `Seu patrimônio líquido é ${r.liquido < 0 ? '− ' : ''}${formatarReais(Math.abs(r.liquido))}: você tem ${formatarReais(r.ativos)} e deve ${formatarReais(r.passivos)}. Veja os detalhes em Planejar › Patrimônio.`;
+    }
 
     // "quanto gastei com uber?" / "quanto foi no mercado?": procura serviço ou categoria citados
     if (/quanto|gastei|gasto/.test(p)) {

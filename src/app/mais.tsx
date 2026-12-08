@@ -341,7 +341,7 @@ export default function TelaAjustes() {
       <Opcao icone="shape-outline" texto="Categorias" onPress={() => router.push('/categorias')} />
       <Opcao icone="wallet-outline" texto="Contas e cartões" onPress={() => router.push('/contas')} />
       <Opcao icone="account-cash-outline" texto="Quem me deve" onPress={() => router.push('/dividas')} />
-      <Opcao icone="airplane" texto="Eventos e viagens" detalhe="Quanto custou cada viagem ou evento" onPress={() => router.push('/eventos')} />
+      <Opcao icone="airplane" texto="Viagens e eventos" detalhe="Orçamento, datas e quanto custou" onPress={() => router.push('/eventos')} />
       <Opcao icone="bullseye-arrow" texto="Limites por categoria" onPress={() => router.push({ pathname: '/orcamentos', params: { aba: 'limites' } })} />
       <Opcao icone="piggy-bank-outline" texto="Caixinhas" onPress={() => router.push({ pathname: '/orcamentos', params: { aba: 'caixinhas' } })} />
       <Opcao icone="calendar-refresh-outline" texto="Gastos fixos" onPress={() => router.push({ pathname: '/orcamentos', params: { aba: 'fixos' } })} />

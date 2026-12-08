@@ -1,7 +1,21 @@
 // Eventos e viagens: uma etiqueta para juntar gastos de várias categorias (ex.: "Viagem Floripa").
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-export type Evento = { id: number; nome: string; icone: string; cor: string; ativo: number; criado_em: string; total: number; qtd: number; inicio: string | null; fim: string | null };
+export type Evento = {
+  id: number;
+  nome: string;
+  icone: string;
+  cor: string;
+  ativo: number;
+  criado_em: string;
+  orcamento_centavos: number | null; // quanto pretende gastar
+  data_inicio: string | null; // datas planejadas (viagem)
+  data_fim: string | null;
+  total: number;
+  qtd: number;
+  inicio: string | null; // primeiro e último lançamento
+  fim: string | null;
+};
 
 export const ICONES_EVENTO = ['airplane', 'beach', 'party-popper', 'cake-variant', 'car', 'tent', 'ticket-outline', 'gift-outline', 'home-heart', 'school-outline'];
 export const CORES_EVENTO = ['#4F9DFF', '#22B585', '#F5A524', '#F05252', '#9B5CFF', '#EC4899', '#14B8A6', '#8A8F98'];
@@ -20,14 +34,34 @@ export function obterEvento(db: SQLiteDatabase, id: number) {
   return db.getFirstAsync<Evento>(`${SQL} WHERE e.id = ? GROUP BY e.id`, [id]);
 }
 
-export async function salvarEvento(db: SQLiteDatabase, e: { id?: number | null; nome: string; icone: string; cor: string }) {
+export async function salvarEvento(
+  db: SQLiteDatabase,
+  e: { id?: number | null; nome: string; icone: string; cor: string; orcamento?: number | null; dataInicio?: string | null; dataFim?: string | null },
+) {
   const nome = e.nome.trim().slice(0, 40);
   if (!nome) throw new Error('Dê um nome ao evento.');
+  const orc = e.orcamento && e.orcamento > 0 ? Math.round(e.orcamento) : null;
+  const ehData = (d?: string | null) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null);
+  let ini = ehData(e.dataInicio);
+  let fim = ehData(e.dataFim);
+  if (ini && fim && fim < ini) [ini, fim] = [fim, ini];
   if (e.id) {
-    await db.runAsync('UPDATE eventos SET nome = ?, icone = ?, cor = ? WHERE id = ?', [nome, e.icone, e.cor, e.id]);
+    await db.runAsync('UPDATE eventos SET nome = ?, icone = ?, cor = ?, orcamento_centavos = ?, data_inicio = ?, data_fim = ? WHERE id = ?', [nome, e.icone, e.cor, orc, ini, fim, e.id]);
     return e.id;
   }
-  return (await db.runAsync('INSERT INTO eventos (nome, icone, cor) VALUES (?, ?, ?)', [nome, e.icone, e.cor])).lastInsertRowId;
+  return (await db.runAsync('INSERT INTO eventos (nome, icone, cor, orcamento_centavos, data_inicio, data_fim) VALUES (?, ?, ?, ?, ?, ?)', [nome, e.icone, e.cor, orc, ini, fim])).lastInsertRowId;
+}
+
+/** Situação da viagem: quanto falta para começar, quantos dias restam e quanto dá para gastar por dia. */
+export function situacaoDaViagem(e: Pick<Evento, 'orcamento_centavos' | 'data_inicio' | 'data_fim' | 'total'>, hoje: string) {
+  const dias = (a: string, b: string) => Math.round((new Date(b + 'T12:00:00').getTime() - new Date(a + 'T12:00:00').getTime()) / 86_400_000);
+  const restaOrcamento = e.orcamento_centavos ? e.orcamento_centavos - e.total : null;
+  if (e.data_inicio && hoje < e.data_inicio) return { fase: 'antes' as const, faltamDias: dias(hoje, e.data_inicio), restaOrcamento, porDia: null };
+  if (e.data_inicio && e.data_fim && hoje <= e.data_fim) {
+    const diasRestantes = dias(hoje, e.data_fim) + 1;
+    return { fase: 'durante' as const, faltamDias: 0, restaOrcamento, porDia: restaOrcamento !== null ? Math.max(0, Math.floor(restaOrcamento / diasRestantes)) : null, diasRestantes };
+  }
+  return { fase: e.data_fim && hoje > e.data_fim ? ('depois' as const) : ('sem-data' as const), faltamDias: 0, restaOrcamento, porDia: null };
 }
 
 export function definirEventoAtivo(db: SQLiteDatabase, id: number, ativo: boolean) {

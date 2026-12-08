@@ -7,6 +7,7 @@ import { gerarRecorrentes } from '../../db/extras';
 import { reagendarAvisos } from '../../utils/notificacoes';
 import { avisarMudancaDeDados } from '../../utils/recarregar';
 import { limparComprovantesOrfaos } from '../../utils/comprovante';
+import { registrarFotoDoMes, resumoPatrimonio } from '../../db/patrimonio';
 import { useModo } from '../../seguranca/modo';
 import { Tabs } from 'expo-router/tabs';
 import { BarraAbas } from '../../components/BarraAbas';
@@ -29,6 +30,8 @@ export default function TabsLayout() {
     lancar();
     reagendarAvisos(db);
     if (!disfarce) limparComprovantesOrfaos(db).catch(() => {});
+    // uma foto do patrimônio por mês, para o gráfico de evolução
+    resumoPatrimonio(db).then((r) => (r.ativos || r.passivos ? registrarFotoDoMes(db, r.liquido) : undefined)).catch(() => {});
     // o app pode ficar aberto em segundo plano de um dia para o outro
     const sub = AppState.addEventListener('change', (estado) => {
       if (estado === 'active') lancar();

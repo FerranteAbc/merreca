@@ -69,8 +69,11 @@ function Navegacao() {
         <Stack.Screen name="relatorio" options={{ headerShown: false }} />
         <Stack.Screen name="evolucao" options={{ headerShown: false }} />
         <Stack.Screen name="notificacoes" options={{ title: 'Notificações' }} />
+        <Stack.Screen name="patrimonio" options={{ headerShown: false }} />
+        <Stack.Screen name="simuladores" options={{ headerShown: false }} />
+        <Stack.Screen name="anual" options={{ headerShown: false }} />
         <Stack.Screen name="seguranca" options={{ title: 'Segurança' }} />
-        <Stack.Screen name="eventos" options={{ title: 'Eventos e viagens' }} />
+        <Stack.Screen name="eventos" options={{ title: 'Viagens e eventos' }} />
         <Stack.Screen name="evento" options={{ title: 'Evento' }} />
         <Stack.Screen name="categorias" options={{ title: 'Categorias' }} />
         <Stack.Screen name="categoria" options={{ title: 'Categoria', presentation: 'modal', animation: 'slide_from_bottom' }} />

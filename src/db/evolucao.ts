@@ -168,3 +168,45 @@ export function calcularSequencias(itens: (MesEvolucao & { nota: Nota })[]): Seq
     },
   ];
 }
+
+/** Os 12 meses de um ano (entradas e saídas) e as categorias que mais pesaram. */
+export async function visaoAnual(db: SQLiteDatabase, ano: number) {
+  const linhas = await db.getAllAsync<{ mes: string; tipo: 'despesa' | 'renda'; total: number }>(
+    `SELECT substr(data, 1, 7) AS mes, tipo, SUM(valor_centavos) AS total
+       FROM transacoes WHERE substr(data, 1, 4) = ? GROUP BY mes, tipo`,
+    [String(ano)],
+  );
+  const meses: MesEvolucao[] = Array.from({ length: 12 }, (_, i) => {
+    const mes = `${ano}-${String(i + 1).padStart(2, '0')}`;
+    return {
+      mes,
+      renda: linhas.find((l) => l.mes === mes && l.tipo === 'renda')?.total ?? 0,
+      despesa: linhas.find((l) => l.mes === mes && l.tipo === 'despesa')?.total ?? 0,
+    };
+  });
+  const categorias = await db.getAllAsync<{ id: number; nome: string; icone: string; cor: string; total: number }>(
+    `SELECT c.id, c.nome, c.icone, c.cor, SUM(t.valor_centavos) AS total
+       FROM transacoes t JOIN categorias c ON c.id = t.categoria_id
+      WHERE t.tipo = 'despesa' AND substr(t.data, 1, 4) = ?
+      GROUP BY c.id ORDER BY total DESC LIMIT 5`,
+    [String(ano)],
+  );
+  return { meses, categorias, ...resumirAno(meses) };
+}
+
+/** Totais, média e melhor/pior mês (só meses com movimento). Função pura. */
+export function resumirAno(meses: MesEvolucao[]) {
+  const usados = meses.filter((m) => m.renda || m.despesa);
+  const renda = meses.reduce((s, m) => s + m.renda, 0);
+  const despesa = meses.reduce((s, m) => s + m.despesa, 0);
+  const sobra = (m: MesEvolucao) => m.renda - m.despesa;
+  const ordenados = [...usados].sort((a, b) => sobra(b) - sobra(a));
+  return {
+    renda,
+    despesa,
+    mediaGasto: usados.length ? Math.round(despesa / usados.length) : 0,
+    melhor: ordenados[0] ?? null,
+    pior: ordenados.length > 1 ? ordenados[ordenados.length - 1] : null,
+    mesesComDados: usados.length,
+  };
+}

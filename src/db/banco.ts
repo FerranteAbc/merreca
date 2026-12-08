@@ -92,7 +92,7 @@ export type Orcamento = {
 // PRAGMA user_version guarda em que versão o banco está. Cada bloco "if (versao < N)"
 // roda uma vez só, então quem já tem dados não perde nada ao atualizar o app.
 
-const VERSAO_ATUAL = 6;
+const VERSAO_ATUAL = 7;
 
 export async function migrarBanco(db: SQLiteDatabase) {
   await db.execAsync('PRAGMA foreign_keys = ON;');
@@ -299,6 +299,33 @@ export async function migrarBanco(db: SQLiteDatabase) {
         ALTER TABLE transacoes ADD COLUMN comprovante TEXT;
         CREATE INDEX IF NOT EXISTS idx_transacoes_evento ON transacoes(evento_id);
         PRAGMA user_version = 6;
+      `);
+    });
+  }
+
+  if (versao < 7) {
+    // v1.5: patrimônio (bens, investimentos, dívidas) e viagens com orçamento e datas
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS patrimonio (
+          id             INTEGER PRIMARY KEY AUTOINCREMENT,
+          nome           TEXT NOT NULL,
+          tipo           TEXT NOT NULL CHECK (tipo IN ('investimento', 'bem', 'divida')),
+          icone          TEXT NOT NULL,
+          cor            TEXT NOT NULL,
+          valor_centavos INTEGER NOT NULL DEFAULT 0 CHECK (valor_centavos >= 0),
+          taxa_anual     REAL,               -- % ao ano, só para projeções de investimento
+          atualizado_em  TEXT NOT NULL DEFAULT (date('now', 'localtime'))
+        );
+        -- foto do patrimônio líquido de cada mês, para o gráfico de evolução
+        CREATE TABLE IF NOT EXISTS patrimonio_historico (
+          mes            TEXT PRIMARY KEY,   -- AAAA-MM
+          total_centavos INTEGER NOT NULL
+        );
+        ALTER TABLE eventos ADD COLUMN orcamento_centavos INTEGER;
+        ALTER TABLE eventos ADD COLUMN data_inicio TEXT;
+        ALTER TABLE eventos ADD COLUMN data_fim TEXT;
+        PRAGMA user_version = 7;
       `);
     });
   }
@@ -582,6 +609,8 @@ export async function apagarDados(db: SQLiteDatabase) {
       DELETE FROM recorrentes;
       DELETE FROM caixinhas;
       DELETE FROM eventos;
+      DELETE FROM patrimonio;
+      DELETE FROM patrimonio_historico;
       UPDATE contas SET saldo_inicial_centavos = 0;
       DELETE FROM ajustes WHERE chave IN ('nome', 'bloqueio', 'ocultarValores', 'fotoPerfil', 'alertasLidos');
     `);

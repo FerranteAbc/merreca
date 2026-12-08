@@ -20,6 +20,8 @@ const TABELAS = [
   'caixinhas',
   'caixinha_movimentos',
   'dividas',
+  'patrimonio',
+  'patrimonio_historico',
   'ajustes',
 ] as const;
 

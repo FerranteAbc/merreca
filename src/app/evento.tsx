@@ -7,11 +7,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ItemTransacao } from '../components/ItemTransacao';
 import { Texto } from '../components/Texto';
 import { mostrarToast } from '../components/Toast';
-import { BarraProgresso, Botao, Card, IconeCirculo, TituloSecao } from '../components/ui';
+import { BarraProgresso, Botao, Card, Icone, IconeCirculo, TituloSecao } from '../components/ui';
 import { listarTransacoesDoEvento, type Transacao } from '../db/banco';
-import { definirEventoAtivo, excluirEvento, gastosDoEventoPorCategoria, obterEvento, type Evento } from '../db/eventos';
+import { definirEventoAtivo, excluirEvento, gastosDoEventoPorCategoria, obterEvento, situacaoDaViagem, type Evento } from '../db/eventos';
 import { espaco, useDinheiro, useTema } from '../tema';
-import { formatarData } from '../utils/formato';
+import { dataISO, formatarData } from '../utils/formato';
 import { useFocoEDados } from '../utils/recarregar';
 import { EditorEvento } from '../components/EditorEvento';
 
@@ -38,6 +38,7 @@ export default function TelaEvento() {
   useFocoEDados(carregar);
 
   if (!evento) return <View style={{ flex: 1, backgroundColor: c.fundo }} />;
+  const sit = situacaoDaViagem(evento, dataISO(new Date()));
   const dias = evento.inicio && evento.fim ? Math.round((new Date(evento.fim).getTime() - new Date(evento.inicio).getTime()) / 86_400_000) + 1 : 0;
 
   function excluir() {
@@ -77,6 +78,44 @@ export default function TelaEvento() {
         )}
       </Card>
 
+      {/* Orçamento e datas da viagem */}
+      {(evento.orcamento_centavos || evento.data_inicio) && (
+        <Card indice={1}>
+          {sit.fase === 'antes' && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: evento.orcamento_centavos ? espaco.md : 0 }}>
+              <Icone nome="airplane-takeoff" size={24} color={evento.cor} />
+              <Texto variante="forte" style={{ flex: 1 }}>
+                {sit.faltamDias === 1 ? 'Falta 1 dia' : `Faltam ${sit.faltamDias} dias`} para {formatarData(evento.data_inicio!)}
+              </Texto>
+            </View>
+          )}
+          {sit.fase === 'durante' && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: evento.orcamento_centavos ? espaco.md : 0 }}>
+              <Icone nome="map-marker-radius-outline" size={24} color={evento.cor} />
+              <Texto variante="forte" style={{ flex: 1 }}>
+                Acontecendo agora · {sit.diasRestantes === 1 ? 'último dia' : `${sit.diasRestantes} dias restantes`}
+              </Texto>
+            </View>
+          )}
+          {!!evento.orcamento_centavos && (
+            <>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
+                <Texto variante="rotulo">Orçamento {dinheiro(evento.orcamento_centavos)}</Texto>
+                <Texto variante="rotulo" cor={sit.restaOrcamento! < 0 ? c.despesa : c.texto}>
+                  {sit.restaOrcamento! < 0 ? `${dinheiro(-sit.restaOrcamento!)} acima` : `Restam ${dinheiro(sit.restaOrcamento!)}`}
+                </Texto>
+              </View>
+              <BarraProgresso valor={evento.total} maximo={evento.orcamento_centavos} cor={evento.total > evento.orcamento_centavos ? c.despesa : evento.cor} altura={10} />
+              {sit.porDia !== null && (
+                <Texto variante="rotulo" style={{ marginTop: espaco.sm }}>
+                  Dá para gastar {dinheiro(sit.porDia)} por dia até a volta.
+                </Texto>
+              )}
+            </>
+          )}
+        </Card>
+      )}
+
       {porCategoria.length > 0 && (
         <>
           <TituloSecao texto="Por categoria" />
@@ -108,7 +147,7 @@ export default function TelaEvento() {
         )}
       </Card>
 
-      <Botao texto="Editar nome e ícone" icone="pencil-outline" variante="secundario" onPress={() => setEditando(true)} />
+      <Botao texto="Editar nome, orçamento e datas" icone="pencil-outline" variante="secundario" onPress={() => setEditando(true)} />
       <Botao
         texto={evento.ativo ? 'Encerrar evento' : 'Reabrir evento'}
         icone={evento.ativo ? 'flag-checkered' : 'flag-outline'}

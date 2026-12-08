@@ -90,6 +90,15 @@ O build é feito na nuvem da Expo (EAS Build), de graça. Não precisa de Androi
 - Permissões desnecessárias bloqueadas (microfone, armazenamento externo, sobreposição de tela)
 - Ícone e nome próprios na tela do celular
 
+## Novidades da versão 1.5
+
+A aba **Planejar** virou o lugar das ferramentas: no topo ficam seis atalhos (Patrimônio, Simuladores, Viagens, Visão anual, Sua evolução e Relatório) e embaixo continua o orçamento do mês (limites, caixinhas e fixos).
+
+- **Patrimônio:** tudo o que você tem menos tudo o que deve. Contas, cartões, caixinhas e quem te deve entram sozinhos; investimentos (com rendimento ao ano para a projeção de 12 meses), bens e dívidas você cadastra. Uma foto por mês monta o gráfico de evolução. O Assistente também responde "qual meu patrimônio?"
+- **Simuladores:** juros compostos com aporte mensal, quanto guardar por mês para uma meta, financiamento Price ou SAC (com a tabela parcela por parcela) e à vista com desconto ou parcelado
+- **Viagens:** orçamento e datas de ida e volta. Antes mostra quantos dias faltam; durante, quanto ainda dá para gastar por dia
+- **Visão anual:** os 12 meses do ano em barras, totais, melhor e pior mês, gasto médio e as categorias que mais pesaram
+
 ## Novidades da versão 1.4
 
 - **Central de notificações:** sino na tela inicial com contador. Avisa gasto fora do padrão (ex.: o dobro do que você gasta por semana com iFood), limite em 80% ou estourado, fatura e fixo vencendo em até 3 dias e tentativas erradas de desbloqueio
