@@ -9,9 +9,12 @@ import { SeletorMes } from '../components/SeletorMes';
 import { Texto } from '../components/Texto';
 import { Tocavel } from '../components/Tocavel';
 import { ValorAnimado } from '../components/ValorAnimado';
-import { BotaoCirculo, EstadoVazio, Icone, IconeCirculo, Segmentado } from '../components/ui';
+import { BotaoCirculo, Card, EstadoVazio, Icone, IconeCirculo, Segmentado, TituloSecao } from '../components/ui';
+import { CalendarioGastos } from '../components/CalendarioGastos';
+import { mostrarToast } from '../components/Toast';
+import { exportarMes } from '../utils/exportar';
 import { gastosPorServicoDetalhado, resumoDoMes, type GastoCategoria } from '../db/banco';
-import { espaco, fonte, useDinheiro, useTema } from '../tema';
+import { espaco, fonte, raio, useDinheiro, useTema } from '../tema';
 import { empacotarBolhas } from '../utils/bolhas';
 import { mesAtual, nomeDoMes } from '../utils/formato';
 import { useFocoEDados } from '../utils/recarregar';
@@ -21,7 +24,7 @@ const ALTURA_BOLHAS = 300;
 
 export default function TelaRelatorio() {
   const db = useSQLiteContext();
-  const { c, ocultarValores, setOcultarValores } = useTema();
+  const { c, ocultarValores, setOcultarValores, nome } = useTema();
   const dinheiro = useDinheiro();
   const insets = useSafeAreaInsets();
   const [anoMes, setAnoMes] = useState(mesAtual());
@@ -50,6 +53,14 @@ export default function TelaRelatorio() {
     [itens, largura],
   );
   const itemSel = itens.find((i) => i.id === selecionado);
+
+  async function exportar(f: 'csv' | 'pdf') {
+    try {
+      await exportarMes(db, anoMes, f, nome);
+    } catch (e) {
+      mostrarToast((e as Error).message || 'Não foi possível exportar', 'erro');
+    }
+  }
 
   return (
     <ScrollView
@@ -165,6 +176,28 @@ export default function TelaRelatorio() {
           </Animated.View>
         );
       })}
+
+      {/* Calendário: dia a dia do mês */}
+      <TituloSecao texto="Calendário de gastos" />
+      <Card>
+        <CalendarioGastos anoMes={anoMes} />
+      </Card>
+
+      {/* Exportar */}
+      <TituloSecao texto="Exportar o mês" />
+      <View style={{ flexDirection: 'row', gap: espaco.sm }}>
+        {(['csv', 'pdf'] as const).map((f) => (
+          <Tocavel
+            key={f}
+            vibrar
+            onPress={() => exportar(f)}
+            style={{ flex: 1, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingVertical: 14, borderRadius: raio.total, backgroundColor: c.card, borderWidth: 1, borderColor: c.borda }}
+          >
+            <Icone nome={f === 'csv' ? 'file-delimited-outline' : 'file-pdf-box'} size={20} color={c.texto} />
+            <Texto variante="forte">{f === 'csv' ? 'Planilha (CSV)' : 'PDF'}</Texto>
+          </Tocavel>
+        ))}
+      </View>
     </ScrollView>
   );
 }

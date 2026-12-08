@@ -20,7 +20,7 @@
 | Injeção | 100% das consultas SQL parametrizadas (auditado) |
 | Privacidade | 100% offline: nenhum servidor, nenhuma conta, nenhuma chamada de rede. Nada sai do celular, a não ser o backup cifrado que o usuário decidir compartilhar |
 
-Modelo de ameaças completo (STRIDE, 10 ameaças, mitigação e risco residual): **[SEGURANCA.md](SEGURANCA.md)** · Roteiro de pentest do APK: **[PENTEST.md](PENTEST.md)**
+Modelo de ameaças completo (STRIDE, 15 ameaças, mitigação e risco residual): **[SEGURANCA.md](SEGURANCA.md)** · Roteiro de pentest do APK: **[PENTEST.md](PENTEST.md)**
 
 ## Funcionalidades
 
@@ -89,6 +89,18 @@ O build é feito na nuvem da Expo (EAS Build), de graça. Não precisa de Androi
 - Fora do backup automático do Android (`allowBackup: false`)
 - Permissões desnecessárias bloqueadas (microfone, armazenamento externo, sobreposição de tela)
 - Ícone e nome próprios na tela do celular
+
+## Novidades da versão 1.4
+
+- **Central de notificações:** sino na tela inicial com contador. Avisa gasto fora do padrão (ex.: o dobro do que você gasta por semana com iFood), limite em 80% ou estourado, fatura e fixo vencendo em até 3 dias e tentativas erradas de desbloqueio
+- **Calendário de gastos:** no Relatório, um mapa do mês em que os dias mais caros ficam mais fortes; tocando num dia aparece o que foi gasto
+- **Sequências na nota:** em Sua evolução, quantos meses seguidos com nota boa, com sobra e dentro dos limites
+- **Eventos e viagens:** marque gastos em "Viagem Floripa" e veja o total, a média por dia e o gasto por categoria do evento
+- **Comprovante:** anexe a foto da nota ou do recibo ao lançamento (fica só no app, com um clipe na lista)
+- **Exportar o mês:** planilha CSV (abre no Excel/Sheets) ou PDF, pelo Relatório
+- **Atalhos no ícone:** segure o ícone do Merreca para "Novo gasto" ou "Assistente"
+- **PIN do app e PIN de disfarce:** desbloqueio por PIN além da digital; o PIN de disfarce abre um Merreca vazio. Registro de cada desbloqueio e tentativa errada em Ajustes › PIN, disfarce e acessos
+- **Perfil** com o mesmo fundo escolhido para a tela inicial
 
 ## Novidades da versão 1.3
 

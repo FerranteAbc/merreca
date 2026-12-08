@@ -7,8 +7,8 @@ import Animated, { Easing, FadeIn, FadeInDown, useAnimatedProps, useSharedValue,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
 import { Texto } from '../components/Texto';
-import { BarraProgresso, BotaoCirculo, Card, EstadoVazio, TituloSecao } from '../components/ui';
-import { corDaFaixa, evolucaoComNotas, ROTULO_FAIXA, type MesEvolucao, type Nota } from '../db/evolucao';
+import { BarraProgresso, BotaoCirculo, Card, EstadoVazio, Icone, TituloSecao } from '../components/ui';
+import { calcularSequencias, corDaFaixa, evolucaoComNotas, ROTULO_FAIXA, type MesEvolucao, type Nota } from '../db/evolucao';
 import { espaco, fonte, raio, useDinheiro, useTema } from '../tema';
 import { mesAtual } from '../utils/formato';
 import { useFocoEDados } from '../utils/recarregar';
@@ -127,6 +127,24 @@ export default function TelaEvolucao() {
           </Texto>
         </View>
       </Card>
+
+      {/* Sequências: meses seguidos mantendo o bom hábito */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -espaco.md, marginBottom: espaco.sm }} contentContainerStyle={{ gap: espaco.sm, paddingHorizontal: espaco.md }}>
+        {calcularSequencias(itens).map((q, i) => {
+          const ativa = q.meses > 0;
+          return (
+            <Animated.View key={q.id} entering={FadeInDown.delay(120 + i * 70).duration(320)} style={{ width: 150, padding: espaco.md, borderRadius: raio.lg, backgroundColor: ativa ? cor + '22' : c.card, borderWidth: 1, borderColor: ativa ? cor : c.borda }}>
+              <Icone nome={ativa ? 'fire' : q.icone} size={24} color={ativa ? cor : c.textoSec} />
+              <Texto variante="titulo" style={{ marginTop: 6 }}>
+                {q.meses >= itens.length && itens.length >= 6 ? `${q.meses}+` : q.meses} {q.meses === 1 ? 'mês' : 'meses'}
+              </Texto>
+              <Texto variante="legenda" style={{ marginTop: 2 }}>
+                seguidos {q.titulo}
+              </Texto>
+            </Animated.View>
+          );
+        })}
+      </ScrollView>
 
       {/* Como a nota foi calculada */}
       <Card indice={1}>

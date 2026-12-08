@@ -141,3 +141,30 @@ export async function evolucaoComNotas(db: SQLiteDatabase, meses = 6) {
   const primeiro = resultado.findIndex((m) => m.renda > 0 || m.despesa > 0);
   return primeiro === -1 ? [] : resultado.slice(primeiro);
 }
+
+export type Sequencia = { id: string; icone: string; titulo: string; meses: number };
+
+/** Quantos meses seguidos (do mais recente para trás) cumprem a condição. */
+function seguidos<T>(lista: T[], ok: (x: T) => boolean) {
+  let n = 0;
+  for (let i = lista.length - 1; i >= 0 && ok(lista[i]); i--) n++;
+  return n;
+}
+
+/** Sequências para motivar: nota boa, sobra no azul e limites respeitados, mês após mês. */
+export function calcularSequencias(itens: (MesEvolucao & { nota: Nota })[]): Sequencia[] {
+  const limites = (x: { nota: Nota }) => x.nota.partes.find((p) => p.titulo === 'Limites por categoria');
+  return [
+    { id: 'nota', icone: 'star-shooting-outline', titulo: 'com nota Bom ou Ótimo', meses: seguidos(itens, (x) => x.nota.valor >= 60) },
+    { id: 'sobra', icone: 'piggy-bank-outline', titulo: 'gastando menos do que entrou', meses: seguidos(itens, (x) => x.renda > x.despesa) },
+    {
+      id: 'limites',
+      icone: 'bullseye-arrow',
+      titulo: 'dentro de todos os limites',
+      meses: seguidos(itens, (x) => {
+        const p = limites(x);
+        return !!p && p.pontos === p.maximo && !p.detalhe.startsWith('Crie');
+      }),
+    },
+  ];
+}

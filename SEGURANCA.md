@@ -2,7 +2,7 @@
 
 Documento de modelagem de ameaças do app. Objetivo: mostrar quais dados existem, onde ficam, quem poderia atacá-los e o que foi feito para reduzir cada risco.
 
-> Status: projeto pessoal, uso de um único usuário. Revisado em dezembro/2026 (versão 1.2: assistente 100% offline, sem servidor).
+> Status: projeto pessoal, uso de um único usuário. Revisado em dezembro/2026 (versão 1.4: PIN, disfarce e registro de acessos).
 
 ## 1. O que estamos protegendo
 
@@ -40,13 +40,19 @@ O app **não tem servidor nem faz chamadas de rede**: não há API, conta, login
 | T7 | Print, gravação de tela ou miniatura nos apps recentes vazando valores | Divulgação | Opção "Bloquear prints" liga o `FLAG_SECURE` do Android | Baixo |
 | T8 | Permissões desnecessárias ampliando a superfície de ataque | Elevação | Permissões de microfone, armazenamento externo e sobreposição de tela bloqueadas no `app.json` | Baixo |
 | T9 | Compartilhamento da retrospectiva expondo valores | Divulgação | Texto compartilhado não contém valores em reais | Baixo |
-| T10 | Foto de perfil expondo a galeria ou a câmera | Divulgação | Seletor de fotos do sistema (o app só recebe a foto escolhida); permissões de câmera, microfone e armazenamento bloqueadas; a cópia fica na pasta privada do app e é apagada ao trocar, remover ou sair | Baixo |
+| T10 | Foto de perfil ou de comprovante expondo a galeria ou a câmera | Divulgação | Seletor de fotos do sistema (o app só recebe a foto escolhida); permissões de câmera, microfone e armazenamento bloqueadas; cópias na pasta privada do app; fotos sem uso são apagadas na abertura | Baixo |
+| T11 | Adivinhar o PIN do app (força bruta) | Elevação de privilégio | PIN guardado só como hash scrypt (N=2¹⁴) com sal no Keystore; depois de 5 erros, espera de 30 s dobrando até 15 min; cada erro entra no registro de acessos e vira alerta | Baixo |
+| T12 | Coação: alguém obriga o dono a abrir o app | Divulgação | PIN de disfarce abre um segundo banco cifrado, vazio, com a mesma aparência; o registro de acessos e os PINs ficam fora dos bancos e somem no disfarce | Médio: quem conhece o app sabe que o recurso existe |
+| T13 | Planilha exportada executando fórmula (CSV injection) ou HTML injetado no PDF | Adulteração | Células que começam com = + - @ ganham apóstrofo; aspas escapadas; texto do usuário escapado antes de entrar no HTML do PDF | Baixo |
+| T14 | Backup adulterado apontando a foto para outro arquivo do app | Adulteração / Divulgação | Na restauração, a coluna de comprovante é sempre ignorada (fotos não vão no backup) | Baixo |
+| T15 | Outro app abrindo o Merreca por link (`merreca://`) | Elevação de privilégio | Links e atalhos só abrem telas; nada é salvo sem o usuário tocar em Adicionar, e o bloqueio continua por cima | Baixo |
 
 ## 4. Decisões de segurança
 
 - **Offline primeiro:** o interpretador de mensagens ("uber 27") roda no celular. As perguntas ("quanto gastei com uber?") também são respondidas no aparelho. Sem rede, sem servidor e sem custo: não existe segredo de API para vazar nem dado em trânsito para interceptar.
 - **Valores em centavos (inteiros):** evita erros de arredondamento que poderiam mascarar inconsistências.
 - **Migrações versionadas (`PRAGMA user_version`):** mudanças de esquema são determinísticas e testadas.
+- **Segredos fora do banco:** PIN (hash), registro de acessos e trava contra força bruta ficam no `expo-secure-store`. Assim o banco de disfarce não carrega nenhuma pista do banco real.
 
 ## 5. Melhorias planejadas
 

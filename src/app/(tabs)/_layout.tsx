@@ -6,6 +6,8 @@ import { mostrarToast } from '../../components/Toast';
 import { gerarRecorrentes } from '../../db/extras';
 import { reagendarAvisos } from '../../utils/notificacoes';
 import { avisarMudancaDeDados } from '../../utils/recarregar';
+import { limparComprovantesOrfaos } from '../../utils/comprovante';
+import { useModo } from '../../seguranca/modo';
 import { Tabs } from 'expo-router/tabs';
 import { BarraAbas } from '../../components/BarraAbas';
 import { useTema } from '../../tema';
@@ -13,6 +15,7 @@ import { useTema } from '../../tema';
 export default function TabsLayout() {
   const { c, nome } = useTema();
   const db = useSQLiteContext();
+  const { disfarce } = useModo();
 
   // ao abrir o app: lança os gastos fixos do dia e atualiza os lembretes
   useEffect(() => {
@@ -25,12 +28,13 @@ export default function TabsLayout() {
       });
     lancar();
     reagendarAvisos(db);
+    if (!disfarce) limparComprovantesOrfaos(db).catch(() => {});
     // o app pode ficar aberto em segundo plano de um dia para o outro
     const sub = AppState.addEventListener('change', (estado) => {
       if (estado === 'active') lancar();
     });
     return () => sub.remove();
-  }, [db, nome]);
+  }, [db, nome, disfarce]);
 
   // Primeira vez abrindo o app: vai para a tela de boas-vindas
   if (!nome) return <Redirect href="/boas-vindas" />;

@@ -8,7 +8,7 @@ import {
 } from '@expo-google-fonts/plus-jakarta-sans';
 import { router, Stack } from 'expo-router';
 import * as ScreenCapture from 'expo-screen-capture';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
@@ -16,9 +16,13 @@ import { Bloqueio } from '../components/Bloqueio';
 import { Carregando } from '../components/Carregando';
 import { ToastHost } from '../components/Toast';
 import { BotaoCirculo } from '../components/ui';
-import { migrarBanco, NOME_BANCO } from '../db/banco';
+import { definirAjuste, migrarBanco, NOME_BANCO } from '../db/banco';
+import { ModoProvider, NOME_BANCO_DISFARCE, useModo } from '../seguranca/modo';
 import { aplicarChaveDoBanco } from '../db/cifra';
 import { fonte, TemaProvider, useTema } from '../tema';
+
+// abrindo por um atalho (merreca://transacao), as abas ficam por baixo: o voltar não fecha o app
+export const unstable_settings = { initialRouteName: '(tabs)' };
 
 function Navegacao() {
   const { c, escuro, pronto, bloquearPrints } = useTema();
@@ -64,6 +68,10 @@ function Navegacao() {
         <Stack.Screen name="mais" options={{ headerShown: false }} />
         <Stack.Screen name="relatorio" options={{ headerShown: false }} />
         <Stack.Screen name="evolucao" options={{ headerShown: false }} />
+        <Stack.Screen name="notificacoes" options={{ title: 'Notificações' }} />
+        <Stack.Screen name="seguranca" options={{ title: 'Segurança' }} />
+        <Stack.Screen name="eventos" options={{ title: 'Eventos e viagens' }} />
+        <Stack.Screen name="evento" options={{ title: 'Evento' }} />
         <Stack.Screen name="categorias" options={{ title: 'Categorias' }} />
         <Stack.Screen name="categoria" options={{ title: 'Categoria', presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="servico" options={{ title: 'Serviço', presentation: 'modal', animation: 'slide_from_bottom' }} />
@@ -89,6 +97,30 @@ async function iniciarBanco(db: Parameters<typeof migrarBanco>[0]) {
   await migrarBanco(db);
 }
 
+/** Abre o banco certo: o real, ou o de disfarce quando foi usado o PIN de disfarce. */
+function Raiz() {
+  const { disfarce, ajustesDisfarce } = useModo();
+
+  const iniciarDisfarce = useCallback(
+    async (db: Parameters<typeof migrarBanco>[0]) => {
+      await iniciarBanco(db);
+      // mesma aparência do app real, e bloqueio ligado para continuar parecendo normal
+      for (const [k, v] of Object.entries(ajustesDisfarce)) await definirAjuste(db, k, v);
+      await definirAjuste(db, 'bloqueio', '1');
+    },
+    [ajustesDisfarce],
+  );
+
+  return (
+    // a key troca o banco inteiro: tudo abaixo é montado de novo com os dados do outro arquivo
+    <SQLiteProvider key={disfarce ? 'disfarce' : 'real'} databaseName={disfarce ? NOME_BANCO_DISFARCE : NOME_BANCO} onInit={disfarce ? iniciarDisfarce : iniciarBanco}>
+      <TemaProvider>
+        <Navegacao />
+      </TemaProvider>
+    </SQLiteProvider>
+  );
+}
+
 export default function RootLayout() {
   const [fontesProntas] = useFonts({
     PlusJakartaSans_400Regular,
@@ -100,10 +132,8 @@ export default function RootLayout() {
   if (!fontesProntas) return null;
 
   return (
-    <SQLiteProvider databaseName={NOME_BANCO} onInit={iniciarBanco}>
-      <TemaProvider>
-        <Navegacao />
-      </TemaProvider>
-    </SQLiteProvider>
+    <ModoProvider>
+      <Raiz />
+    </ModoProvider>
   );
 }

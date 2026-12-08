@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GraficoRosca } from '../../components/GraficoRosca';
 import { ItemTransacao } from '../../components/ItemTransacao';
@@ -31,6 +31,8 @@ import { Avatar } from '../../components/Avatar';
 import { deslocarMes, mesAtual } from '../../utils/formato';
 import { useFocoEDados } from '../../utils/recarregar';
 import { corDaFaixa, evolucaoComNotas, ROTULO_FAIXA, type Nota } from '../../db/evolucao';
+import { contarNaoLidos } from '../../db/alertas';
+import { useModo } from '../../seguranca/modo';
 
 const VAZIO: ResumoMes = { renda: 0, despesa: 0, porCategoria: [] };
 
@@ -58,6 +60,8 @@ export default function TelaInicio() {
   const [vencimentos, setVencimentos] = useState<Vencimento[]>([]);
   const [aReceber, setAReceber] = useState(0);
   const [notas, setNotas] = useState<{ mes: string; nota: Nota }[]>([]);
+  const [naoLidos, setNaoLidos] = useState(0);
+  const { disfarce } = useModo();
 
   useFocoEDados(
     useCallback(() => {
@@ -72,8 +76,9 @@ export default function TelaInicio() {
         setVencimentos(await proximosVencimentos(db, 7));
         setAReceber(await totalAReceber(db));
         setNotas(await evolucaoComNotas(db, 6));
+        setNaoLidos(await contarNaoLidos(db, { disfarce }));
       })();
-    }, [db, anoMes]),
+    }, [db, anoMes, disfarce]),
   );
 
   // cartão de crédito não entra no saldo: ele aparece como fatura
@@ -109,11 +114,27 @@ export default function TelaInicio() {
         <Tocavel vibrar escala={0.9} onPress={() => router.push('/mais')} accessibilityLabel="Ajustes e perfil">
           <Avatar tamanho={52} />
         </Tocavel>
-        <BotaoCirculo
-          icone={ocultarValores ? 'eye-off-outline' : 'eye-outline'}
-          rotulo={ocultarValores ? 'Mostrar valores' : 'Ocultar valores'}
-          onPress={() => setOcultarValores(!ocultarValores)}
-        />
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View>
+            <BotaoCirculo icone={naoLidos ? 'bell-badge-outline' : 'bell-outline'} rotulo="Notificações" onPress={() => router.push('/notificacoes')} />
+            {naoLidos > 0 && (
+              <Animated.View
+                entering={FadeIn.duration(250)}
+                pointerEvents="none"
+                style={{ position: 'absolute', top: -2, right: -2, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: c.despesa, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: c.fundo }}
+              >
+                <Texto variante="legenda" cor="#fff" style={{ fontFamily: fonte.negrito, fontSize: 11, lineHeight: 14 }}>
+                  {naoLidos > 9 ? '9+' : naoLidos}
+                </Texto>
+              </Animated.View>
+            )}
+          </View>
+          <BotaoCirculo
+            icone={ocultarValores ? 'eye-off-outline' : 'eye-outline'}
+            rotulo={ocultarValores ? 'Mostrar valores' : 'Ocultar valores'}
+            onPress={() => setOcultarValores(!ocultarValores)}
+          />
+        </View>
       </View>
 
       {/* Saudação grande */}

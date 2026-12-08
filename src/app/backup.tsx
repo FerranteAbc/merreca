@@ -153,7 +153,7 @@ export default function TelaBackup() {
         )}
 
         <Texto variante="legenda" style={{ marginTop: espaco.lg, lineHeight: 17 }}>
-          Dica: salve o arquivo no Google Drive ou mande para o seu e-mail. Para trocar de celular, instale o app no novo e use {'"'}Restaurar{'"'}.
+          Dica: salve o arquivo no Google Drive ou mande para o seu e-mail. Para trocar de celular, instale o app no novo e use {'"'}Restaurar{'"'}. As fotos de comprovante e o PIN não vão no backup.
         </Texto>
       </ScrollView>
     </AreaTeclado>

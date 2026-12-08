@@ -49,6 +49,9 @@ export type Transacao = {
   parcela_total: number | null;
   recorrente_id: number | null;
   conta_tipo: 'conta' | 'cartao' | null;
+  evento_id: number | null;
+  evento_nome: string | null;
+  comprovante: string | null; // foto na pasta privada do app
 };
 
 export type Servico = {
@@ -68,6 +71,8 @@ export type DadosTransacao = {
   servicoId?: number | null;
   data: string;
   comentario?: string;
+  eventoId?: number | null;
+  comprovante?: string | null;
 };
 
 export type GastoCategoria = { id: number; nome: string; icone: string; cor: string; total: number };
@@ -87,7 +92,7 @@ export type Orcamento = {
 // PRAGMA user_version guarda em que versão o banco está. Cada bloco "if (versao < N)"
 // roda uma vez só, então quem já tem dados não perde nada ao atualizar o app.
 
-const VERSAO_ATUAL = 5;
+const VERSAO_ATUAL = 6;
 
 export async function migrarBanco(db: SQLiteDatabase) {
   await db.execAsync('PRAGMA foreign_keys = ON;');
@@ -277,6 +282,26 @@ export async function migrarBanco(db: SQLiteDatabase) {
       `);
     });
   }
+
+  if (versao < 6) {
+    // v1.4: eventos/viagens e foto do comprovante
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS eventos (
+          id        INTEGER PRIMARY KEY AUTOINCREMENT,
+          nome      TEXT NOT NULL,
+          icone     TEXT NOT NULL DEFAULT 'airplane',
+          cor       TEXT NOT NULL DEFAULT '#4F9DFF',
+          ativo     INTEGER NOT NULL DEFAULT 1,
+          criado_em TEXT NOT NULL DEFAULT (date('now', 'localtime'))
+        );
+        ALTER TABLE transacoes ADD COLUMN evento_id INTEGER REFERENCES eventos(id) ON DELETE SET NULL;
+        ALTER TABLE transacoes ADD COLUMN comprovante TEXT;
+        CREATE INDEX IF NOT EXISTS idx_transacoes_evento ON transacoes(evento_id);
+        PRAGMA user_version = 6;
+      `);
+    });
+  }
 }
 
 // ---------- Ajustes ----------
@@ -385,24 +410,27 @@ export async function saldoTotal(db: SQLiteDatabase) {
 
 const SQL_TRANSACOES = `
   SELECT t.*, c.nome AS categoria_nome, c.icone AS categoria_icone, c.cor AS categoria_cor,
-         ct.nome AS conta_nome, ct.tipo AS conta_tipo, s.nome AS servico_nome, s.icone AS servico_icone, s.cor AS servico_cor
+         ct.nome AS conta_nome, ct.tipo AS conta_tipo, s.nome AS servico_nome, s.icone AS servico_icone, s.cor AS servico_cor,
+         e.nome AS evento_nome
     FROM transacoes t
     JOIN categorias c ON c.id = t.categoria_id
     LEFT JOIN contas ct ON ct.id = t.conta_id
-    LEFT JOIN servicos s ON s.id = t.servico_id`;
+    LEFT JOIN servicos s ON s.id = t.servico_id
+    LEFT JOIN eventos e ON e.id = t.evento_id`;
 
 export function adicionarTransacao(db: SQLiteDatabase, t: DadosTransacao) {
   return db.runAsync(
-    'INSERT INTO transacoes (tipo, valor_centavos, categoria_id, conta_id, servico_id, data, comentario) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    [t.tipo, t.valorCentavos, t.categoriaId, t.contaId, t.servicoId ?? null, t.data, t.comentario?.trim() || null],
+    'INSERT INTO transacoes (tipo, valor_centavos, categoria_id, conta_id, servico_id, data, comentario, evento_id, comprovante) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [t.tipo, t.valorCentavos, t.categoriaId, t.contaId, t.servicoId ?? null, t.data, t.comentario?.trim() || null, t.eventoId ?? null, t.comprovante ?? null],
   );
 }
 
 export function atualizarTransacao(db: SQLiteDatabase, id: number, t: DadosTransacao) {
   return db.runAsync(
-    `UPDATE transacoes SET tipo = ?, valor_centavos = ?, categoria_id = ?, conta_id = ?, servico_id = ?, data = ?, comentario = ?
+    `UPDATE transacoes SET tipo = ?, valor_centavos = ?, categoria_id = ?, conta_id = ?, servico_id = ?, data = ?, comentario = ?,
+            evento_id = ?, comprovante = ?
       WHERE id = ?`,
-    [t.tipo, t.valorCentavos, t.categoriaId, t.contaId, t.servicoId ?? null, t.data, t.comentario?.trim() || null, id],
+    [t.tipo, t.valorCentavos, t.categoriaId, t.contaId, t.servicoId ?? null, t.data, t.comentario?.trim() || null, t.eventoId ?? null, t.comprovante ?? null, id],
   );
 }
 
@@ -421,6 +449,10 @@ export function listarTransacoesDoMes(db: SQLiteDatabase, anoMes: string) {
     `${SQL_TRANSACOES} WHERE substr(t.data, 1, 7) = ? ORDER BY t.data DESC, t.id DESC`,
     [anoMes],
   );
+}
+
+export function listarTransacoesDoEvento(db: SQLiteDatabase, eventoId: number) {
+  return db.getAllAsync<Transacao>(`${SQL_TRANSACOES} WHERE t.evento_id = ? ORDER BY t.data DESC, t.id DESC`, [eventoId]);
 }
 
 export function ultimasTransacoes(db: SQLiteDatabase, limite = 5) {
@@ -549,8 +581,9 @@ export async function apagarDados(db: SQLiteDatabase) {
       DELETE FROM transferencias;
       DELETE FROM recorrentes;
       DELETE FROM caixinhas;
+      DELETE FROM eventos;
       UPDATE contas SET saldo_inicial_centavos = 0;
-      DELETE FROM ajustes WHERE chave IN ('nome', 'bloqueio', 'ocultarValores');
+      DELETE FROM ajustes WHERE chave IN ('nome', 'bloqueio', 'ocultarValores', 'fotoPerfil', 'alertasLidos');
     `);
   });
 }

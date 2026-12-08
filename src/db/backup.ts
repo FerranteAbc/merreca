@@ -12,6 +12,7 @@ const TABELAS = [
   'categorias',
   'contas',
   'servicos',
+  'eventos',
   'transacoes',
   'orcamentos',
   'transferencias',
@@ -120,7 +121,8 @@ export async function restaurarBackup(db: SQLiteDatabase, conteudo: { versaoBanc
         );
         for (const linha of linhas) {
           // só aceita colunas que existem (o nome da tabela vem da lista fixa acima, nunca do arquivo)
-          const cols = Object.keys(linha).filter((c) => colunasValidas.has(c));
+          // fotos de comprovante não vão no backup: um caminho vindo do arquivo nunca é aceito
+          const cols = Object.keys(linha).filter((c) => colunasValidas.has(c) && !(t === 'transacoes' && c === 'comprovante'));
           if (!cols.length) continue;
           await db.runAsync(
             `INSERT INTO ${t} (${cols.map((c) => `"${c}"`).join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,

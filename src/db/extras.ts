@@ -33,8 +33,8 @@ export async function registrarLancamento(db: SQLiteDatabase, t: DadosTransacao,
       for (let i = 0; i < parcelas; i++) {
         const r = await db.runAsync(
           `INSERT INTO transacoes (tipo, valor_centavos, categoria_id, conta_id, servico_id, data, comentario,
-                                   parcela_grupo, parcela_num, parcela_total)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                                   parcela_grupo, parcela_num, parcela_total, evento_id, comprovante)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             t.tipo,
             base + (i === 0 ? sobra : 0),
@@ -46,6 +46,8 @@ export async function registrarLancamento(db: SQLiteDatabase, t: DadosTransacao,
             grupo,
             i + 1,
             parcelas,
+            t.eventoId ?? null,
+            i === 0 ? (t.comprovante ?? null) : null, // a foto fica na 1ª parcela
           ],
         );
         if (i === 0) primeiro = r.lastInsertRowId;

@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Alert, BackHandler, ScrollView, TextInput, View } from 'react-native';
+import { Alert, BackHandler, Image, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeInDown, FadeOut, interpolateColor, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { AreaTeclado } from '../components/AreaTeclado';
 import { useTecladoAberto } from '../utils/teclado';
@@ -28,6 +28,8 @@ import {
 } from '../db/banco';
 import { espaco, fonte, raio, useTema } from '../tema';
 import { excluirParcelas, registrarLancamento } from '../db/extras';
+import { listarEventos, type Evento } from '../db/eventos';
+import { escolherComprovante } from '../utils/comprovante';
 import { dataISO, formatarData, formatarReais, textoParaCentavos } from '../utils/formato';
 
 /** Tamanho do ícone da categoria no topo da etapa do valor (destino da animação). */
@@ -164,6 +166,10 @@ export default function TelaTransacao() {
   const [nomesDivisao, setNomesDivisao] = useState('');
   const [infoParcela, setInfoParcela] = useState<{ grupo: string; num: number; total: number } | null>(null);
   const [carregado, setCarregado] = useState(!idEdicao);
+  const [eventos, setEventos] = useState<Evento[]>([]);
+  const [eventoId, setEventoId] = useState<number | null>(null);
+  const [comprovante, setComprovante] = useState<string | null>(null);
+  const [vendoFoto, setVendoFoto] = useState(false);
   // 1º escolhe a categoria; ela sobe para o topo e aparece o teclado do valor
   const [etapa, setEtapa] = useState<'categoria' | 'valor'>(idEdicao ? 'valor' : 'categoria');
   const [voo, setVoo] = useState<{ cat: Categoria; de: Origem } | null>(null);
@@ -173,6 +179,11 @@ export default function TelaTransacao() {
   const [substituir, setSubstituir] = useState(!!idEdicao);
   const teclado = useTecladoAberto();
   const fimDoVoo = useCallback(() => setVoo(null), []);
+  // ao tocar na descrição, espera o teclado abrir e rola até o campo, para ele não ficar escondido
+  const rolagem = useRef<ComponentRef<typeof ScrollView>>(null);
+  const mostrarCampo = useCallback(() => {
+    setTimeout(() => rolagem.current?.scrollToEnd({ animated: true }), 300);
+  }, []);
   const pulso = useSharedValue(1);
   const estiloValor = useAnimatedStyle(() => ({ transform: [{ scale: pulso.get() }] }));
 
@@ -201,6 +212,8 @@ export default function TelaTransacao() {
       setContaId(t.conta_id);
       setData(new Date(a, m - 1, d));
       setComentario(t.comentario ?? '');
+      setEventoId(t.evento_id);
+      setComprovante(t.comprovante);
       if (t.parcela_grupo) setInfoParcela({ grupo: t.parcela_grupo, num: t.parcela_num ?? 1, total: t.parcela_total ?? 1 });
       setCarregado(true);
     });
@@ -210,6 +223,7 @@ export default function TelaTransacao() {
   useFocusEffect(
     useCallback(() => {
       listarCategorias(db, tipo).then(setCategorias);
+      listarEventos(db).then(setEventos);
       if (categoriaId !== null) listarServicos(db, categoriaId).then(setServicos);
       else setServicos([]);
     }, [db, tipo, categoriaId]),
@@ -256,6 +270,15 @@ export default function TelaTransacao() {
     return () => sub.remove();
   }, [etapa, idEdicao]);
 
+  async function anexarFoto() {
+    try {
+      const uri = await escolherComprovante();
+      if (uri) setComprovante(uri);
+    } catch {
+      mostrarToast('Não foi possível abrir a galeria', 'erro');
+    }
+  }
+
   function trocarTipo(t: TipoTransacao) {
     if (t === tipo) return;
     setTipo(t);
@@ -281,7 +304,7 @@ export default function TelaTransacao() {
     }
     if (contaId === null) return Alert.alert('Escolha uma conta');
 
-    const dados = { tipo, valorCentavos: centavos, categoriaId, contaId, servicoId, data: dataISO(data), comentario };
+    const dados = { tipo, valorCentavos: centavos, categoriaId, contaId, servicoId, data: dataISO(data), comentario, eventoId, comprovante };
     const pessoas = dividir ? nomesDivisao.split(',').map((n) => n.trim()).filter(Boolean) : [];
     if (dividir && !pessoas.length) return Alert.alert('Com quem vai dividir?', 'Escreva os nomes separados por vírgula.');
     if (idEdicao) await atualizarTransacao(db, idEdicao, dados);
@@ -304,7 +327,8 @@ export default function TelaTransacao() {
   async function duplicar() {
     const centavos = textoParaCentavos(valor);
     if (centavos === null || categoriaId === null || contaId === null) return;
-    await adicionarTransacao(db, { tipo, valorCentavos: centavos, categoriaId, contaId, servicoId, data: dataISO(new Date()), comentario });
+    // a cópia não leva a foto: cada arquivo pertence a um lançamento só
+    await adicionarTransacao(db, { tipo, valorCentavos: centavos, categoriaId, contaId, servicoId, data: dataISO(new Date()), comentario, eventoId });
     mostrarToast('Transação duplicada para hoje');
     router.back();
   }
@@ -475,7 +499,7 @@ export default function TelaTransacao() {
         ) : (
           /* Etapa 2: detalhes em cima, teclado do valor embaixo */
           <Animated.View key="etapa-valor" entering={FadeInDown.delay(120).duration(380)} style={{ flex: 1 }}>
-            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: espaco.md, paddingBottom: espaco.lg }} keyboardShouldPersistTaps="handled">
+            <ScrollView ref={rolagem} style={{ flex: 1 }} contentContainerStyle={{ padding: espaco.md, paddingBottom: espaco.lg }} keyboardShouldPersistTaps="handled">
           {/* Serviços / lugares da categoria escolhida */}
           {categoriaId !== null && (
             <Animated.View key={categoriaId} style={{ marginBottom: espaco.md }}>
@@ -581,6 +605,35 @@ export default function TelaTransacao() {
             </Animated.View>
           )}
 
+          {/* Evento ou viagem (opcional) */}
+          <Texto variante="subtitulo" style={{ marginTop: espaco.lg, marginBottom: espaco.sm }}>
+            Evento ou viagem
+          </Texto>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: espaco.sm }} keyboardShouldPersistTaps="handled">
+            {chipData('Nenhum', eventoId === null, () => setEventoId(null))}
+            {eventos
+              .filter((e) => e.ativo || e.id === eventoId)
+              .map((e) => {
+                const ativo = e.id === eventoId;
+                return (
+                  <Tocavel
+                    key={e.id}
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      setEventoId(ativo ? null : e.id);
+                    }}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 6, paddingRight: 14, paddingVertical: 6, borderRadius: raio.total, borderWidth: 1.5, borderColor: ativo ? e.cor : c.borda, backgroundColor: ativo ? e.cor + '22' : c.card }}
+                  >
+                    <IconeCirculo icone={e.icone} cor={e.cor} tamanho={28} />
+                    <Texto variante="rotulo" cor={c.texto} style={{ fontFamily: ativo ? fonte.negrito : fonte.medio }}>
+                      {e.nome}
+                    </Texto>
+                  </Tocavel>
+                );
+              })}
+            {chipData('Novo', false, () => router.push({ pathname: '/eventos', params: { novo: '1' } }), 'plus')}
+          </ScrollView>
+
           {/* Parcelas (só em cartão de crédito, ao criar) */}
           {ehCartao && tipo === 'despesa' && !idEdicao && (
             <Animated.View entering={FadeIn.duration(250)}>
@@ -630,6 +683,7 @@ export default function TelaTransacao() {
                     value={nomesDivisao}
                     onChangeText={setNomesDivisao}
                     placeholder="Com quem? Ex.: João, Maria"
+                    onFocus={mostrarCampo}
                     placeholderTextColor={c.textoSec}
                     autoCapitalize="words"
                   />
@@ -661,9 +715,34 @@ export default function TelaTransacao() {
             value={comentario}
             onChangeText={setComentario}
             placeholder="Ex.: almoço com a equipe (opcional)"
+            onFocus={mostrarCampo}
             placeholderTextColor={c.textoSec}
             maxLength={120}
           />
+
+          {/* Foto do comprovante: fica só no app */}
+          <Texto variante="subtitulo" style={{ marginTop: espaco.lg, marginBottom: espaco.sm }}>
+            Comprovante
+          </Texto>
+          {comprovante ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: espaco.md }}>
+              <Tocavel onPress={() => setVendoFoto(true)} accessibilityLabel="Ver comprovante">
+                <Image source={{ uri: comprovante }} style={{ width: 72, height: 72, borderRadius: raio.md, backgroundColor: c.card }} />
+              </Tocavel>
+              <View style={{ flex: 1, gap: 6 }}>
+                {chipData('Trocar foto', false, anexarFoto, 'image-edit-outline')}
+                {chipData('Remover', false, () => setComprovante(null), 'close')}
+              </View>
+            </View>
+          ) : (
+            <Tocavel
+              onPress={anexarFoto}
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 16, borderRadius: raio.md, borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.textoSec }}
+            >
+              <Icone nome="paperclip" size={20} color={c.texto} />
+              <Texto variante="forte">Anexar foto da nota ou recibo</Texto>
+            </Tocavel>
+          )}
               {idEdicao && (
                 <View style={{ marginTop: espaco.sm }}>
                   <Botao texto="Duplicar para hoje" icone="content-copy" variante="secundario" onPress={duplicar} />
@@ -682,6 +761,15 @@ export default function TelaTransacao() {
           </Animated.View>
         )}
       </AreaTeclado>
+
+      <Modal visible={vendoFoto && !!comprovante} transparent animationType="fade" onRequestClose={() => setVendoFoto(false)} statusBarTranslucent>
+        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', justifyContent: 'center', padding: espaco.md }} onPress={() => setVendoFoto(false)}>
+          {comprovante && <Image source={{ uri: comprovante }} style={{ width: '100%', height: '80%' }} resizeMode="contain" />}
+          <Texto variante="rotulo" cor="#fff" style={{ textAlign: 'center', marginTop: espaco.md }}>
+            Toque para fechar
+          </Texto>
+        </Pressable>
+      </Modal>
 
       {voo && alvo && <IconeVoando key={voo.cat.id + ':' + voo.de.y} cat={voo.cat} de={voo.de} para={alvo} onFim={fimDoVoo} />}
     </View>

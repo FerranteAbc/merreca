@@ -13,56 +13,12 @@ import { BotaoCirculo, Icone, Segmentado } from '../components/ui';
 import { apagarDados, definirAjuste, obterAjustes, todasTransacoes } from '../db/banco';
 import { pedirPermissao, reagendarAvisos } from '../utils/notificacoes';
 import { bancoEstaCifrado } from '../db/cifra';
-import { FUNDOS } from '../tema/fundos';
+import { FUNDOS, obterFundo } from '../tema/fundos';
 import { ACENTOS, espaco, fonte, raio, useTema, type Acento, type PreferenciaTema } from '../tema';
 import { Avatar } from '../components/Avatar';
+import { FundoGradiente } from '../components/FundoGradiente';
 import { apagarFotoPerfil, escolherFotoPerfil } from '../utils/fotoPerfil';
-
-/** Cada opção é um cartão arredondado separado (estilo lista de perfil). */
-function Opcao({ icone, texto, detalhe, onPress, direita, perigo }: {
-  icone: string;
-  texto: string;
-  detalhe?: string;
-  onPress?: () => void;
-  direita?: React.ReactNode;
-  perigo?: boolean;
-}) {
-  const { c } = useTema();
-  return (
-    <Tocavel
-      escala={0.98}
-      disabled={!onPress}
-      onPress={onPress}
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: espaco.md,
-        backgroundColor: c.card,
-        borderRadius: raio.lg,
-        paddingHorizontal: espaco.lg,
-        paddingVertical: 18,
-        marginBottom: 10,
-      }}
-    >
-      <Icone nome={icone} size={24} color={perigo ? c.despesa : c.texto} />
-      <View style={{ flex: 1 }}>
-        <Texto variante="subtitulo" cor={perigo ? c.despesa : c.texto} style={{ fontFamily: fonte.semi }}>
-          {texto}
-        </Texto>
-        {detalhe && <Texto variante="legenda" style={{ marginTop: 2 }}>{detalhe}</Texto>}
-      </View>
-      {direita ?? (onPress && <Icone nome="chevron-right" size={22} color={c.textoSec} />)}
-    </Tocavel>
-  );
-}
-
-function Secao({ titulo }: { titulo: string }) {
-  return (
-    <Texto variante="subtitulo" sec style={{ marginTop: espaco.lg, marginBottom: espaco.sm, marginLeft: 4, fontFamily: fonte.semi }}>
-      {titulo}
-    </Texto>
-  );
-}
+import { Opcao, Secao } from '../components/Opcao';
 
 export default function TelaAjustes() {
   const db = useSQLiteContext();
@@ -198,6 +154,8 @@ export default function TelaAjustes() {
     } else setNomeLocal(nome);
   }
 
+  const fundoEscolhido = obterFundo(fundoInicio);
+
   const estatistica = (valor: number, rotulo: string, icone: string, i: number) => (
     <Animated.View key={rotulo} entering={FadeInDown.delay(200 + i * 70).duration(320)} style={{ flex: 1, backgroundColor: c.card, borderRadius: raio.lg, padding: espaco.md }}>
       <Icone nome={icone} size={22} color={c.destaque} />
@@ -210,6 +168,13 @@ export default function TelaAjustes() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: espaco.md, paddingTop: insets.top + espaco.sm, paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
+      {/* mesmo fundo escolhido para a tela inicial, atrás da foto */}
+      {fundoEscolhido?.cores && (
+        <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 520 }}>
+          <FundoGradiente fundo={fundoEscolhido} opacidade={escuro ? 0.85 : 0.5} />
+          <LinearGradient colors={['transparent', c.fundo]} locations={[0.1, 0.92]} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+        </View>
+      )}
       <BotaoCirculo icone="chevron-left" rotulo="Voltar" onPress={() => router.back()} />
 
       {/* Perfil */}
@@ -358,6 +323,7 @@ export default function TelaAjustes() {
         direita={<Switch value={bloqueio} onValueChange={alternarBloqueio} trackColor={{ true: c.primaria, false: c.borda }} thumbColor="#fff" />}
       />
 
+      <Opcao icone="shield-key-outline" texto="PIN, disfarce e acessos" detalhe="PIN do app, PIN de disfarce e registro de desbloqueios" onPress={() => router.push('/seguranca')} />
       <Opcao
         icone="cellphone-screenshot"
         texto="Bloquear prints da tela"
@@ -375,10 +341,11 @@ export default function TelaAjustes() {
       <Opcao icone="shape-outline" texto="Categorias" onPress={() => router.push('/categorias')} />
       <Opcao icone="wallet-outline" texto="Contas e cartões" onPress={() => router.push('/contas')} />
       <Opcao icone="account-cash-outline" texto="Quem me deve" onPress={() => router.push('/dividas')} />
+      <Opcao icone="airplane" texto="Eventos e viagens" detalhe="Quanto custou cada viagem ou evento" onPress={() => router.push('/eventos')} />
       <Opcao icone="bullseye-arrow" texto="Limites por categoria" onPress={() => router.push({ pathname: '/orcamentos', params: { aba: 'limites' } })} />
       <Opcao icone="piggy-bank-outline" texto="Caixinhas" onPress={() => router.push({ pathname: '/orcamentos', params: { aba: 'caixinhas' } })} />
       <Opcao icone="calendar-refresh-outline" texto="Gastos fixos" onPress={() => router.push({ pathname: '/orcamentos', params: { aba: 'fixos' } })} />
-      <Opcao icone="chart-bubble" texto="Relatório do mês" onPress={() => router.push('/relatorio')} />
+      <Opcao icone="chart-bubble" texto="Relatório do mês" detalhe="Bolhas, calendário de gastos e exportar" onPress={() => router.push('/relatorio')} />
 
       <Secao titulo="Dados" />
       <Opcao icone="party-popper" texto={`Retrospectiva ${new Date().getFullYear()}`} detalhe="Seu ano em slides" onPress={() => router.push('/retrospectiva')} />
