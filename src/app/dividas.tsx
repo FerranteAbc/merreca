@@ -1,7 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
 import { Texto } from '../components/Texto';
 import { Tocavel } from '../components/Tocavel';
@@ -172,6 +172,7 @@ export default function TelaDividas() {
       </Tocavel>
 
       <Modal visible={novo} transparent animationType="fade" onRequestClose={() => setNovo(false)} statusBarTranslucent>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }} onPress={() => setNovo(false)}>
           <Pressable style={{ backgroundColor: c.card, borderTopLeftRadius: raio.lg, borderTopRightRadius: raio.lg, padding: espaco.lg, paddingBottom: espaco.xl }}>
             <Texto variante="subtitulo">Alguém te deve</Texto>
@@ -181,6 +182,7 @@ export default function TelaDividas() {
             <Botao texto="Salvar" icone="check" desativado={!pessoa.trim() || textoParaCentavos(valor) === null} onPress={salvarNova} />
           </Pressable>
         </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );

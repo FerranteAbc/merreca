@@ -13,6 +13,7 @@ import { excluirRecorrente, gerarRecorrentes, obterRecorrente, salvarRecorrente 
 import { espaco, fonte, raio, useTema } from '../tema';
 import { reagendarAvisos } from '../utils/notificacoes';
 import { textoParaCentavos } from '../utils/formato';
+import { AreaTeclado } from '../components/AreaTeclado';
 
 /** Criar/editar um gasto (ou receita) fixo mensal. Aceita valores pré-preenchidos do caçador de assinaturas. */
 export default function TelaRecorrente() {
@@ -111,93 +112,95 @@ export default function TelaRecorrente() {
   );
 
   return (
-    <ScrollView contentContainerStyle={{ padding: espaco.md, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
-      <Stack.Screen options={{ title: id ? 'Editar fixo' : 'Novo gasto fixo' }} />
+    <AreaTeclado>
+      <ScrollView contentContainerStyle={{ padding: espaco.md, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+        <Stack.Screen options={{ title: id ? 'Editar fixo' : 'Novo gasto fixo' }} />
 
-      <Segmentado<TipoTransacao>
-        opcoes={[
-          { valor: 'despesa', rotulo: 'Despesa fixa' },
-          { valor: 'renda', rotulo: 'Receita fixa' },
-        ]}
-        valor={tipo}
-        onChange={(t) => {
-          setTipo(t);
-          setCategoriaId(null);
-          setServicoId(null);
-        }}
-        fundo={c.card}
-        corAtiva={c.cardElevado}
-      />
+        <Segmentado<TipoTransacao>
+          opcoes={[
+            { valor: 'despesa', rotulo: 'Despesa fixa' },
+            { valor: 'renda', rotulo: 'Receita fixa' },
+          ]}
+          valor={tipo}
+          onChange={(t) => {
+            setTipo(t);
+            setCategoriaId(null);
+            setServicoId(null);
+          }}
+          fundo={c.card}
+          corAtiva={c.cardElevado}
+        />
 
-      <View style={{ flexDirection: 'row', gap: espaco.sm, marginTop: espaco.md }}>
-        <View style={{ flex: 2 }}>
-          <Texto variante="rotulo" style={{ marginBottom: espaco.sm }}>
-            Valor por mês
-          </Texto>
-          <TextInput style={campo} value={valor} onChangeText={setValor} placeholder="R$ 0,00" placeholderTextColor={c.textoSec} keyboardType="decimal-pad" />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Texto variante="rotulo" style={{ marginBottom: espaco.sm }}>
-            Todo dia
-          </Texto>
-          <TextInput style={campo} value={dia} onChangeText={setDia} keyboardType="number-pad" maxLength={2} />
-        </View>
-      </View>
-
-      <Texto variante="rotulo" style={{ marginTop: espaco.md, marginBottom: espaco.sm }}>
-        Descrição
-      </Texto>
-      <TextInput style={campo} value={descricao} onChangeText={setDescricao} placeholder="Ex.: Aluguel, Academia, Salário" placeholderTextColor={c.textoSec} maxLength={40} />
-
-      <Texto variante="rotulo" style={{ marginTop: espaco.md, marginBottom: espaco.sm }}>
-        Categoria
-      </Texto>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.sm }}>
-        {categorias.map((x) => chip(x.id, x.id === categoriaId, x.cor, x.icone, x.nome, () => {
-          setCategoriaId(x.id);
-          setServicoId(null);
-        }))}
-      </View>
-
-      {servicosVisiveis.length > 0 && (
-        <>
-          <Texto variante="rotulo" style={{ marginTop: espaco.md, marginBottom: espaco.sm }}>
-            Serviço (opcional)
-          </Texto>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.sm }}>
-            {servicosVisiveis.map((s) => chip(s.id, s.id === servicoId, s.cor, s.icone, s.nome, () => setServicoId(s.id === servicoId ? null : s.id)))}
+        <View style={{ flexDirection: 'row', gap: espaco.sm, marginTop: espaco.md }}>
+          <View style={{ flex: 2 }}>
+            <Texto variante="rotulo" style={{ marginBottom: espaco.sm }}>
+              Valor por mês
+            </Texto>
+            <TextInput style={campo} value={valor} onChangeText={setValor} placeholder="R$ 0,00" placeholderTextColor={c.textoSec} keyboardType="decimal-pad" />
           </View>
-        </>
-      )}
-
-      <Texto variante="rotulo" style={{ marginTop: espaco.md, marginBottom: espaco.sm }}>
-        Conta
-      </Texto>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.sm }}>
-        {contas.map((x) => chip(x.id, x.id === contaId, x.cor, x.icone, x.nome, () => setContaId(x.id)))}
-      </View>
-
-      <Card style={{ marginTop: espaco.lg }}>
-        {!id && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: espaco.sm }}>
-            <View style={{ flex: 1 }}>
-              <Texto variante="forte">Já lancei este mês</Texto>
-              <Texto variante="legenda">Começa a lançar sozinho a partir do mês que vem</Texto>
-            </View>
-            <Switch value={jaPago} onValueChange={setJaPago} trackColor={{ true: c.primaria, false: c.borda }} thumbColor="#fff" />
-          </View>
-        )}
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <View style={{ flex: 1 }}>
-            <Texto variante="forte">Ativo</Texto>
-            <Texto variante="legenda">Desligue para pausar sem apagar</Texto>
+            <Texto variante="rotulo" style={{ marginBottom: espaco.sm }}>
+              Todo dia
+            </Texto>
+            <TextInput style={campo} value={dia} onChangeText={setDia} keyboardType="number-pad" maxLength={2} />
           </View>
-          <Switch value={ativa} onValueChange={setAtiva} trackColor={{ true: c.primaria, false: c.borda }} thumbColor="#fff" />
         </View>
-      </Card>
 
-      <Botao texto="Salvar" icone="check" onPress={salvar} />
-      {id && <Botao texto="Apagar gasto fixo" icone="trash-can-outline" variante="perigo" onPress={apagar} />}
-    </ScrollView>
+        <Texto variante="rotulo" style={{ marginTop: espaco.md, marginBottom: espaco.sm }}>
+          Descrição
+        </Texto>
+        <TextInput style={campo} value={descricao} onChangeText={setDescricao} placeholder="Ex.: Aluguel, Academia, Salário" placeholderTextColor={c.textoSec} maxLength={40} />
+
+        <Texto variante="rotulo" style={{ marginTop: espaco.md, marginBottom: espaco.sm }}>
+          Categoria
+        </Texto>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.sm }}>
+          {categorias.map((x) => chip(x.id, x.id === categoriaId, x.cor, x.icone, x.nome, () => {
+            setCategoriaId(x.id);
+            setServicoId(null);
+          }))}
+        </View>
+
+        {servicosVisiveis.length > 0 && (
+          <>
+            <Texto variante="rotulo" style={{ marginTop: espaco.md, marginBottom: espaco.sm }}>
+              Serviço (opcional)
+            </Texto>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.sm }}>
+              {servicosVisiveis.map((s) => chip(s.id, s.id === servicoId, s.cor, s.icone, s.nome, () => setServicoId(s.id === servicoId ? null : s.id)))}
+            </View>
+          </>
+        )}
+
+        <Texto variante="rotulo" style={{ marginTop: espaco.md, marginBottom: espaco.sm }}>
+          Conta
+        </Texto>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.sm }}>
+          {contas.map((x) => chip(x.id, x.id === contaId, x.cor, x.icone, x.nome, () => setContaId(x.id)))}
+        </View>
+
+        <Card style={{ marginTop: espaco.lg }}>
+          {!id && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: espaco.sm }}>
+              <View style={{ flex: 1 }}>
+                <Texto variante="forte">Já lancei este mês</Texto>
+                <Texto variante="legenda">Começa a lançar sozinho a partir do mês que vem</Texto>
+              </View>
+              <Switch value={jaPago} onValueChange={setJaPago} trackColor={{ true: c.primaria, false: c.borda }} thumbColor="#fff" />
+            </View>
+          )}
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <View style={{ flex: 1 }}>
+              <Texto variante="forte">Ativo</Texto>
+              <Texto variante="legenda">Desligue para pausar sem apagar</Texto>
+            </View>
+            <Switch value={ativa} onValueChange={setAtiva} trackColor={{ true: c.primaria, false: c.borda }} thumbColor="#fff" />
+          </View>
+        </Card>
+
+        <Botao texto="Salvar" icone="check" onPress={salvar} />
+        {id && <Botao texto="Apagar gasto fixo" icone="trash-can-outline" variante="perigo" onPress={apagar} />}
+      </ScrollView>
+    </AreaTeclado>
   );
 }

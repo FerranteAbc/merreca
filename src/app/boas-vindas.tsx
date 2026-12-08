@@ -2,7 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native';
+import { ScrollView, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Logo } from '../components/Logo';
@@ -10,6 +10,7 @@ import { Texto } from '../components/Texto';
 import { Botao } from '../components/ui';
 import { listarContas, salvarConta } from '../db/banco';
 import { espaco, fonte, raio, useTema } from '../tema';
+import { AreaTeclado } from '../components/AreaTeclado';
 
 /** Tela da primeira abertura: pergunta o nome e o saldo atual da carteira. */
 export default function BoasVindas() {
@@ -48,7 +49,7 @@ export default function BoasVindas() {
   return (
     <View style={{ flex: 1, backgroundColor: '#09090B' }}>
       <StatusBar style="light" />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <AreaTeclado>
         <ScrollView
           contentContainerStyle={{ flexGrow: 1, padding: espaco.lg, paddingTop: insets.top + espaco.xl, justifyContent: 'center' }}
           keyboardShouldPersistTaps="handled"
@@ -101,7 +102,7 @@ export default function BoasVindas() {
             <Botao texto="Começar" icone="arrow-right" desativado={!nome.trim()} onPress={comecar} />
           </Animated.View>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </AreaTeclado>
     </View>
   );
 }

@@ -11,6 +11,7 @@ import { PALETA } from '../constants/categorias';
 import { excluirCaixinha, obterCaixinha, salvarCaixinha } from '../db/extras';
 import { espaco, fonte, raio, useTema } from '../tema';
 import { deslocarMes, mesAtual, nomeDoMes, textoParaCentavos } from '../utils/formato';
+import { AreaTeclado } from '../components/AreaTeclado';
 
 const ICONES_CAIXINHA = ['piggy-bank-outline', 'airplane', 'beach', 'car', 'home-heart', 'laptop', 'cellphone', 'school-outline', 'shield-check-outline', 'gift-outline', 'ring', 'baby-carriage', 'bike', 'gamepad-variant', 'camera', 'paw'];
 
@@ -67,60 +68,62 @@ export default function TelaCaixinha() {
   const opcoesPrazo = [null, 3, 6, 12, 18, 24].map((m) => (m === null ? null : deslocarMes(mesAtual(), m)));
 
   return (
-    <ScrollView contentContainerStyle={{ padding: espaco.md, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
-      <Stack.Screen options={{ title: id ? 'Editar caixinha' : 'Nova caixinha' }} />
+    <AreaTeclado>
+      <ScrollView contentContainerStyle={{ padding: espaco.md, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+        <Stack.Screen options={{ title: id ? 'Editar caixinha' : 'Nova caixinha' }} />
 
-      <Card style={{ alignItems: 'center', paddingVertical: espaco.lg }}>
-        <Animated.View key={icone + cor} entering={FadeIn.duration(200)}>
-          <IconeCirculo icone={icone} cor={cor} tamanho={76} />
-        </Animated.View>
+        <Card style={{ alignItems: 'center', paddingVertical: espaco.lg }}>
+          <Animated.View key={icone + cor} entering={FadeIn.duration(200)}>
+            <IconeCirculo icone={icone} cor={cor} tamanho={76} />
+          </Animated.View>
+          <TextInput
+            style={{ fontSize: 22, fontFamily: fonte.negrito, color: c.texto, textAlign: 'center', marginTop: espaco.md, minWidth: 200 }}
+            value={nome}
+            onChangeText={setNome}
+            placeholder="Ex.: Viagem para o Nordeste"
+            placeholderTextColor={c.inativo}
+            maxLength={30}
+            autoFocus={!id}
+          />
+        </Card>
+
+        <Texto variante="rotulo" style={{ marginBottom: espaco.sm }}>
+          Meta
+        </Texto>
         <TextInput
-          style={{ fontSize: 22, fontFamily: fonte.negrito, color: c.texto, textAlign: 'center', marginTop: espaco.md, minWidth: 200 }}
-          value={nome}
-          onChangeText={setNome}
-          placeholder="Ex.: Viagem para o Nordeste"
-          placeholderTextColor={c.inativo}
-          maxLength={30}
-          autoFocus={!id}
+          style={{ backgroundColor: c.card, borderRadius: raio.md, borderWidth: 1, borderColor: c.borda, paddingHorizontal: espaco.md, paddingVertical: 14, fontSize: 20, fontFamily: fonte.negrito, color: c.texto }}
+          value={meta}
+          onChangeText={setMeta}
+          placeholder="R$ 0,00"
+          placeholderTextColor={c.textoSec}
+          keyboardType="decimal-pad"
         />
-      </Card>
 
-      <Texto variante="rotulo" style={{ marginBottom: espaco.sm }}>
-        Meta
-      </Texto>
-      <TextInput
-        style={{ backgroundColor: c.card, borderRadius: raio.md, borderWidth: 1, borderColor: c.borda, paddingHorizontal: espaco.md, paddingVertical: 14, fontSize: 20, fontFamily: fonte.negrito, color: c.texto }}
-        value={meta}
-        onChangeText={setMeta}
-        placeholder="R$ 0,00"
-        placeholderTextColor={c.textoSec}
-        keyboardType="decimal-pad"
-      />
+        <Texto variante="rotulo" style={{ marginTop: espaco.lg, marginBottom: espaco.sm }}>
+          Prazo (opcional)
+        </Texto>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.sm }}>
+          {opcoesPrazo.map((p) => {
+            const ativo = p === prazo;
+            return (
+              <Tocavel
+                key={p ?? 'sem'}
+                onPress={() => setPrazo(p)}
+                style={{ paddingHorizontal: 14, paddingVertical: 9, borderRadius: raio.total, backgroundColor: ativo ? c.texto : c.card, borderWidth: 1, borderColor: ativo ? c.texto : c.borda }}
+              >
+                <Texto variante="rotulo" cor={ativo ? c.fundo : c.texto} style={{ fontFamily: fonte.semi, textTransform: 'capitalize' }}>
+                  {p ? nomeDoMes(p) : 'Sem prazo'}
+                </Texto>
+              </Tocavel>
+            );
+          })}
+        </View>
 
-      <Texto variante="rotulo" style={{ marginTop: espaco.lg, marginBottom: espaco.sm }}>
-        Prazo (opcional)
-      </Texto>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.sm }}>
-        {opcoesPrazo.map((p) => {
-          const ativo = p === prazo;
-          return (
-            <Tocavel
-              key={p ?? 'sem'}
-              onPress={() => setPrazo(p)}
-              style={{ paddingHorizontal: 14, paddingVertical: 9, borderRadius: raio.total, backgroundColor: ativo ? c.texto : c.card, borderWidth: 1, borderColor: ativo ? c.texto : c.borda }}
-            >
-              <Texto variante="rotulo" cor={ativo ? c.fundo : c.texto} style={{ fontFamily: fonte.semi, textTransform: 'capitalize' }}>
-                {p ? nomeDoMes(p) : 'Sem prazo'}
-              </Texto>
-            </Tocavel>
-          );
-        })}
-      </View>
+        <SeletorIconeCor icones={ICONES_CAIXINHA} paleta={PALETA} icone={icone} cor={cor} onIcone={setIcone} onCor={setCor} />
 
-      <SeletorIconeCor icones={ICONES_CAIXINHA} paleta={PALETA} icone={icone} cor={cor} onIcone={setIcone} onCor={setCor} />
-
-      <Botao texto="Salvar" icone="check" onPress={salvar} />
-      {id && <Botao texto="Apagar caixinha" icone="trash-can-outline" variante="perigo" onPress={apagar} />}
-    </ScrollView>
+        <Botao texto="Salvar" icone="check" onPress={salvar} />
+        {id && <Botao texto="Apagar caixinha" icone="trash-can-outline" variante="perigo" onPress={apagar} />}
+      </ScrollView>
+    </AreaTeclado>
   );
 }

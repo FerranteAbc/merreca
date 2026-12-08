@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ItemTransacao } from '../components/ItemTransacao';
@@ -225,6 +225,7 @@ export default function TelaCartao() {
 
       {/* Pagar fatura: escolhe de qual conta sai o dinheiro */}
       <Modal visible={pagando} transparent animationType="fade" onRequestClose={() => setPagando(false)} statusBarTranslucent>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }} onPress={() => setPagando(false)}>
           <Pressable style={{ backgroundColor: c.card, borderTopLeftRadius: raio.lg, borderTopRightRadius: raio.lg, padding: espaco.lg, paddingBottom: espaco.xl }}>
             <Texto variante="subtitulo">Pagar fatura</Texto>
@@ -257,9 +258,11 @@ export default function TelaCartao() {
             <Botao texto="Confirmar pagamento" icone="check" desativado={textoParaCentavos(valorPagamento) === null} onPress={pagar} />
           </Pressable>
         </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
       {/* Ajustar fatura: deixa o total igual ao que aparece no app do banco */}
       <Modal visible={ajustando} transparent animationType="fade" onRequestClose={() => setAjustando(false)} statusBarTranslucent>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }} onPress={() => setAjustando(false)}>
           <Pressable style={{ backgroundColor: c.card, borderTopLeftRadius: raio.lg, borderTopRightRadius: raio.lg, padding: espaco.lg, paddingBottom: espaco.xl }}>
             <Texto variante="subtitulo">Ajustar fatura{fatura ? ` de ${nomeMes(fatura.mes)}` : ''}</Texto>
@@ -282,6 +285,7 @@ export default function TelaCartao() {
             <Botao texto="Salvar valor da fatura" icone="check" desativado={textoParaCentavos(valorAjuste) === null} onPress={confirmarAjuste} />
           </Pressable>
         </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );

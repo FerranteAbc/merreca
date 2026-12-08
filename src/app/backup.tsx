@@ -10,6 +10,7 @@ import { Botao, Card, Icone, Segmentado } from '../components/ui';
 import { abrirBackup, gerarBackup, restaurarBackup } from '../db/backup';
 import { espaco, fonte, raio, useTema } from '../tema';
 import { dataISO } from '../utils/formato';
+import { AreaTeclado } from '../components/AreaTeclado';
 
 type Modo = 'exportar' | 'restaurar';
 
@@ -94,65 +95,67 @@ export default function TelaBackup() {
   const campo = { backgroundColor: c.card, borderRadius: raio.md, borderWidth: 1, borderColor: c.borda, paddingHorizontal: espaco.md, paddingVertical: 14, fontSize: 16, fontFamily: fonte.semi, color: c.texto, marginTop: espaco.sm } as const;
 
   return (
-    <ScrollView contentContainerStyle={{ padding: espaco.md, paddingTop: 0, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
-      <Card>
-        <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-          <Icone nome="shield-lock-outline" size={30} color={c.renda} />
-          <Texto variante="rotulo" cor={c.texto} style={{ flex: 1, lineHeight: 19 }}>
-            O arquivo é cifrado com AES-256-GCM e a chave sai da sua senha (scrypt). Sem a senha ninguém abre — nem você. Guarde a senha num lugar seguro.
-          </Texto>
-        </View>
-      </Card>
+    <AreaTeclado>
+      <ScrollView contentContainerStyle={{ padding: espaco.md, paddingTop: 0, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+        <Card>
+          <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+            <Icone nome="shield-lock-outline" size={30} color={c.renda} />
+            <Texto variante="rotulo" cor={c.texto} style={{ flex: 1, lineHeight: 19 }}>
+              O arquivo é cifrado com AES-256-GCM e a chave sai da sua senha (scrypt). Sem a senha ninguém abre — nem você. Guarde a senha num lugar seguro.
+            </Texto>
+          </View>
+        </Card>
 
-      <Segmentado<Modo>
-        opcoes={[
-          { valor: 'exportar', rotulo: 'Fazer backup' },
-          { valor: 'restaurar', rotulo: 'Restaurar' },
-        ]}
-        valor={modo}
-        onChange={(m) => {
-          setModo(m);
-          setSenha('');
-          setConfirmacao('');
-        }}
-        fundo={c.card}
-        corAtiva={c.cardElevado}
-      />
+        <Segmentado<Modo>
+          opcoes={[
+            { valor: 'exportar', rotulo: 'Fazer backup' },
+            { valor: 'restaurar', rotulo: 'Restaurar' },
+          ]}
+          valor={modo}
+          onChange={(m) => {
+            setModo(m);
+            setSenha('');
+            setConfirmacao('');
+          }}
+          fundo={c.card}
+          corAtiva={c.cardElevado}
+        />
 
-      <Texto variante="rotulo" style={{ marginTop: espaco.lg }}>
-        {modo === 'exportar' ? 'Crie uma senha para o arquivo' : 'Senha usada ao fazer o backup'}
-      </Texto>
-      <TextInput style={campo} value={senha} onChangeText={setSenha} secureTextEntry placeholder="Senha" placeholderTextColor={c.textoSec} autoCapitalize="none" autoCorrect={false} />
-      {modo === 'exportar' && (
-        <>
-          {senha.length > 0 && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
-              <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: c.borda, overflow: 'hidden' }}>
-                <View style={{ width: `${(forca / 5) * 100}%`, height: 6, backgroundColor: corForca }} />
+        <Texto variante="rotulo" style={{ marginTop: espaco.lg }}>
+          {modo === 'exportar' ? 'Crie uma senha para o arquivo' : 'Senha usada ao fazer o backup'}
+        </Texto>
+        <TextInput style={campo} value={senha} onChangeText={setSenha} secureTextEntry placeholder="Senha" placeholderTextColor={c.textoSec} autoCapitalize="none" autoCorrect={false} />
+        {modo === 'exportar' && (
+          <>
+            {senha.length > 0 && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
+                <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: c.borda, overflow: 'hidden' }}>
+                  <View style={{ width: `${(forca / 5) * 100}%`, height: 6, backgroundColor: corForca }} />
+                </View>
+                <Texto variante="legenda" cor={corForca}>
+                  {textoForca}
+                </Texto>
               </View>
-              <Texto variante="legenda" cor={corForca}>
-                {textoForca}
-              </Texto>
-            </View>
-          )}
-          <TextInput style={campo} value={confirmacao} onChangeText={setConfirmacao} secureTextEntry placeholder="Repita a senha" placeholderTextColor={c.textoSec} autoCapitalize="none" autoCorrect={false} />
-        </>
-      )}
+            )}
+            <TextInput style={campo} value={confirmacao} onChangeText={setConfirmacao} secureTextEntry placeholder="Repita a senha" placeholderTextColor={c.textoSec} autoCapitalize="none" autoCorrect={false} />
+          </>
+        )}
 
-      {ocupado ? (
-        <View style={{ alignItems: 'center', marginTop: espaco.xl, gap: 8 }}>
-          <ActivityIndicator color={c.primaria} />
-          <Texto variante="rotulo">Cifrando... pode levar alguns segundos</Texto>
-        </View>
-      ) : modo === 'exportar' ? (
-        <Botao texto="Gerar e salvar backup" icone="lock-outline" onPress={exportar} desativado={senha.length < 8 || senha !== confirmacao} />
-      ) : (
-        <Botao texto="Escolher arquivo e restaurar" icone="folder-open-outline" onPress={restaurar} desativado={!senha} />
-      )}
+        {ocupado ? (
+          <View style={{ alignItems: 'center', marginTop: espaco.xl, gap: 8 }}>
+            <ActivityIndicator color={c.primaria} />
+            <Texto variante="rotulo">Cifrando... pode levar alguns segundos</Texto>
+          </View>
+        ) : modo === 'exportar' ? (
+          <Botao texto="Gerar e salvar backup" icone="lock-outline" onPress={exportar} desativado={senha.length < 8 || senha !== confirmacao} />
+        ) : (
+          <Botao texto="Escolher arquivo e restaurar" icone="folder-open-outline" onPress={restaurar} desativado={!senha} />
+        )}
 
-      <Texto variante="legenda" style={{ marginTop: espaco.lg, lineHeight: 17 }}>
-        Dica: salve o arquivo no Google Drive ou mande para o seu e-mail. Para trocar de celular, instale o app no novo e use {'"'}Restaurar{'"'}.
-      </Texto>
-    </ScrollView>
+        <Texto variante="legenda" style={{ marginTop: espaco.lg, lineHeight: 17 }}>
+          Dica: salve o arquivo no Google Drive ou mande para o seu e-mail. Para trocar de celular, instale o app no novo e use {'"'}Restaurar{'"'}.
+        </Texto>
+      </ScrollView>
+    </AreaTeclado>
   );
 }

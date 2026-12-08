@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native';
+import { FlatList, ScrollView, TextInput, View } from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Texto } from '../../components/Texto';
@@ -26,6 +26,7 @@ import { espaco, fonte, raio, useDinheiro, useTema } from '../../tema';
 import { deslocarMes, formatarData, formatarReais, mesAtual, nomeDoMes } from '../../utils/formato';
 import { ehPergunta, interpretar, normalizar } from '../../utils/interpretar';
 import { useTecladoAberto } from '../../utils/teclado';
+import { AreaTeclado } from '../../components/AreaTeclado';
 
 /** id único para mensagens da conversa */
 const novoId = (prefixo = 'm') => `${prefixo}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -247,7 +248,7 @@ export default function TelaAssistente() {
   );
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <AreaTeclado>
       <View style={{ paddingHorizontal: espaco.md }}>
         <CabecalhoTela
           titulo={vazio ? 'Assistente' : 'Conversa'}
@@ -337,6 +338,6 @@ export default function TelaAssistente() {
           <Icone nome="arrow-up" size={22} color={texto.trim() ? c.sobreDestaque : c.textoSec} />
         </Tocavel>
       </View>
-    </KeyboardAvoidingView>
+    </AreaTeclado>
   );
 }

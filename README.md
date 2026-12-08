@@ -90,6 +90,11 @@ O build é feito na nuvem da Expo (EAS Build), de graça. Não precisa de Androi
 - Permissões desnecessárias bloqueadas (microfone, armazenamento externo, sobreposição de tela)
 - Ícone e nome próprios na tela do celular
 
+## Novidades da versão 1.3
+
+- **Teclado não cobre mais o que você digita:** no Android o app desenha de ponta a ponta (padrão do Expo 58), então a tela não encolhia quando o teclado abria e o campo do Assistente ficava escondido. Agora o conteúdo sobe junto com o teclado no Assistente, nos formulários (conta, categoria, serviço, caixinha, fixo, backup), na tela de boas-vindas e nas janelas de pagar e ajustar fatura
+- **Nova transação em duas etapas:** primeiro você escolhe a categoria; o ícone dela desliza até o topo e aparece um teclado numérico do próprio app para o valor, com os detalhes (serviço, conta, data, parcelas, dividir, descrição) logo acima. O ícone no topo leva de volta às categorias, e o botão voltar do Android também
+
 ## Novidades da versão 1.2
 
 - **Gasto fixo lança na hora:** ao salvar um fixo cujo dia já passou, ele já aparece no extrato e na fatura, sem reabrir o app. Com o app aberto de um dia para o outro, os fixos do dia também entram sozinhos

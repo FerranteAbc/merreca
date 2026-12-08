@@ -2,9 +2,11 @@ import DateTimePicker, { type DateTimePickerEvent } from '@react-native-communit
 import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native';
-import Animated, { FadeIn, interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { Alert, BackHandler, ScrollView, TextInput, View } from 'react-native';
+import Animated, { Easing, FadeIn, FadeInDown, FadeOut, interpolateColor, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
+import { AreaTeclado } from '../components/AreaTeclado';
+import { useTecladoAberto } from '../utils/teclado';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Texto } from '../components/Texto';
 import { Tocavel } from '../components/Tocavel';
@@ -28,24 +30,113 @@ import { espaco, fonte, raio, useTema } from '../tema';
 import { excluirParcelas, registrarLancamento } from '../db/extras';
 import { dataISO, formatarData, formatarReais, textoParaCentavos } from '../utils/formato';
 
-/** Célula de categoria: ganha a cor da categoria quando é escolhida. */
-function CelulaCategoria({ cat, ativa, indice, onPress }: { cat: Categoria; ativa: boolean; indice: number; onPress: () => void }) {
-  const { c, escuro } = useTema();
+/** Tamanho do ícone da categoria no topo da etapa do valor (destino da animação). */
+const TAM_TOPO = 64;
+
+type Origem = { x: number; y: number; tam: number };
+
+/** Célula de categoria. Ao tocar, mede onde o ícone está na tela para ele "voar" até o topo. */
+function CelulaCategoria({ cat, ativa, indice, onPress }: { cat: Categoria; ativa: boolean; indice: number; onPress: (origem: Origem) => void }) {
+  const { c } = useTema();
+  const ref = useRef<ComponentRef<typeof View>>(null);
   return (
-    <Animated.View entering={FadeIn.delay(indice * 25).duration(320)} style={{ width: '25%', alignItems: 'center', marginBottom: espaco.md }}>
-      <Tocavel onPress={onPress} style={{ alignItems: 'center' }}>
-        {/* no claro, o cinza com ícone branco sumia: as não escolhidas ficam na cor da categoria, em tom suave */}
-        <IconeCirculo icone={cat.icone} cor={ativa || !escuro ? cat.cor : c.inativo} suave={!ativa && !escuro} tamanho={54} />
-        <Texto
-          variante="legenda"
-          numberOfLines={1}
-          cor={ativa ? cat.cor : c.texto}
-          style={{ marginTop: 6, maxWidth: 80, fontFamily: ativa ? fonte.negrito : fonte.medio }}
-        >
+    <Animated.View entering={FadeInDown.delay(Math.min(indice, 16) * 22).duration(300)} style={{ width: '25%', alignItems: 'center', marginBottom: espaco.md }}>
+      <Tocavel
+        escala={0.92}
+        onPress={() => ref.current?.measureInWindow((x, y, w) => onPress({ x, y, tam: w }))}
+        style={{ alignItems: 'center' }}
+      >
+        <View ref={ref} collapsable={false}>
+          {/* em tom suave na cor da categoria (no tema claro o cinza sumia); a escolhida fica cheia */}
+          <IconeCirculo icone={cat.icone} cor={cat.cor} suave={!ativa} tamanho={58} />
+        </View>
+        <Texto variante="legenda" numberOfLines={1} cor={ativa ? cat.cor : c.texto} style={{ marginTop: 6, maxWidth: 80, fontFamily: ativa ? fonte.negrito : fonte.medio }}>
           {cat.nome}
         </Texto>
       </Tocavel>
     </Animated.View>
+  );
+}
+
+/** Ícone que sai da grade e desliza até o topo, crescendo, sem pulo. */
+function IconeVoando({ cat, de, para, onFim }: { cat: Categoria; de: Origem; para: { x: number; y: number }; onFim: () => void }) {
+  const p = useSharedValue(0);
+  useEffect(() => {
+    p.set(withTiming(1, { duration: 460, easing: Easing.inOut(Easing.cubic) }));
+    const t = setTimeout(onFim, 480);
+    return () => clearTimeout(t);
+  }, [p, onFim]);
+  const estilo = useAnimatedStyle(() => {
+    const t = p.get();
+    const esc = de.tam / TAM_TOPO + (1 - de.tam / TAM_TOPO) * t;
+    return {
+      left: de.x + (para.x - de.x) * t,
+      top: de.y + (para.y - de.y) * t,
+      transform: [{ scale: esc }],
+    };
+  });
+  return (
+    <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: TAM_TOPO, height: TAM_TOPO, transformOrigin: '0% 0%', zIndex: 10 }, estilo]}>
+      <IconeCirculo icone={cat.icone} cor={cat.cor} tamanho={TAM_TOPO} />
+    </Animated.View>
+  );
+}
+
+/** Aplica uma tecla do teclado numérico ao valor digitado (formato "1234,56"). */
+function aplicarTecla(valor: string, tecla: string): string {
+  if (tecla === 'apagar') return valor.slice(0, -1);
+  if (tecla === ',') return valor.includes(',') ? valor : (valor || '0') + ',';
+  const [inteiro, dec] = valor.split(',');
+  if (dec !== undefined) return dec.length >= 2 ? valor : valor + tecla;
+  if (inteiro.length >= 8) return valor; // até R$ 99.999.999
+  return inteiro === '0' ? tecla : valor + tecla;
+}
+
+/** "1234,5" -> "1.234,5" para mostrar. */
+function valorNaTela(valor: string) {
+  if (!valor) return '0,00';
+  const [inteiro, dec] = valor.split(',');
+  const comPontos = inteiro.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return dec !== undefined ? `${comPontos},${dec}` : comPontos;
+}
+
+/** Teclado numérico do próprio app: sempre visível, sem esconder a tela. */
+function TecladoValor({ onTecla }: { onTecla: (t: string) => void }) {
+  const { c } = useTema();
+  const linhas = [
+    ['1', '2', '3'],
+    ['4', '5', '6'],
+    ['7', '8', '9'],
+    [',', '0', 'apagar'],
+  ];
+  return (
+    <View style={{ gap: 8 }}>
+      {linhas.map((l) => (
+        <View key={l.join()} style={{ flexDirection: 'row', gap: 8 }}>
+          {l.map((t) => (
+            <Tocavel
+              key={t}
+              escala={0.94}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                onTecla(t);
+              }}
+              onLongPress={t === 'apagar' ? () => onTecla('limpar') : undefined}
+              accessibilityLabel={t === 'apagar' ? 'Apagar' : t}
+              style={{ flex: 1, height: 52, borderRadius: raio.md, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center' }}
+            >
+              {t === 'apagar' ? (
+                <Icone nome="backspace-outline" size={24} color={c.texto} />
+              ) : (
+                <Texto variante="titulo" style={{ fontSize: 24 }}>
+                  {t}
+                </Texto>
+              )}
+            </Tocavel>
+          ))}
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -73,6 +164,17 @@ export default function TelaTransacao() {
   const [nomesDivisao, setNomesDivisao] = useState('');
   const [infoParcela, setInfoParcela] = useState<{ grupo: string; num: number; total: number } | null>(null);
   const [carregado, setCarregado] = useState(!idEdicao);
+  // 1º escolhe a categoria; ela sobe para o topo e aparece o teclado do valor
+  const [etapa, setEtapa] = useState<'categoria' | 'valor'>(idEdicao ? 'valor' : 'categoria');
+  const [voo, setVoo] = useState<{ cat: Categoria; de: Origem } | null>(null);
+  const [alvo, setAlvo] = useState<{ x: number; y: number } | null>(null);
+  const alvoRef = useRef<ComponentRef<typeof View>>(null);
+  // valor que veio pronto (edição ou último valor do serviço): a 1ª tecla substitui em vez de somar
+  const [substituir, setSubstituir] = useState(!!idEdicao);
+  const teclado = useTecladoAberto();
+  const fimDoVoo = useCallback(() => setVoo(null), []);
+  const pulso = useSharedValue(1);
+  const estiloValor = useAnimatedStyle(() => ({ transform: [{ scale: pulso.get() }] }));
 
   // fundo do cabeçalho muda de cor suavemente entre despesa (vermelho) e receita (verde)
   const corTipo = useSharedValue(0);
@@ -120,9 +222,39 @@ export default function TelaTransacao() {
     // já preenche com o último valor pago nesse serviço (ex.: Spotify)
     if (!valor) {
       const ultimo = await ultimoValorDoServico(db, s.id);
-      if (ultimo) setValor((ultimo / 100).toFixed(2).replace('.', ','));
+      if (ultimo) {
+        setValor((ultimo / 100).toFixed(2).replace('.', ','));
+        setSubstituir(true);
+      }
     }
   }
+
+  function escolherCategoria(cat: Categoria, de: Origem) {
+    Haptics.selectionAsync();
+    if (cat.id !== categoriaId) setServicoId(null);
+    setCategoriaId(cat.id);
+    setVoo({ cat, de });
+    setEtapa('valor');
+  }
+
+  function tecla(t: string) {
+    if (t === 'limpar') setValor('');
+    else setValor((v) => (substituir ? (t === 'apagar' ? '' : aplicarTecla('', t)) : aplicarTecla(v, t)));
+    setSubstituir(false);
+    pulso.set(withSequence(withTiming(1.05, { duration: 60 }), withTiming(1, { duration: 140 })));
+  }
+
+  // voltar do Android na etapa do valor volta para as categorias
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (etapa === 'valor' && !idEdicao) {
+        setEtapa('categoria');
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [etapa, idEdicao]);
 
   function trocarTipo(t: TipoTransacao) {
     if (t === tipo) return;
@@ -140,11 +272,12 @@ export default function TelaTransacao() {
     const centavos = textoParaCentavos(valor);
     if (centavos === null) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      return Alert.alert('Valor inválido', 'Digite um valor como 25,90.');
+      pulso.set(withSequence(withTiming(1.08, { duration: 80 }), withTiming(1, { duration: 160 })));
+      return mostrarToast('Digite o valor no teclado', 'erro');
     }
     if (categoriaId === null) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      return Alert.alert('Escolha uma categoria');
+      return setEtapa('categoria');
     }
     if (contaId === null) return Alert.alert('Escolha uma conta');
 
@@ -209,6 +342,7 @@ export default function TelaTransacao() {
   if (!carregado) return null;
 
   const contaSel = contas.find((x) => x.id === contaId);
+  const catSel = categorias.find((x) => x.id === categoriaId);
   const ehCartao = contaSel?.tipo === 'cartao';
   const centavosDigitados = textoParaCentavos(valor);
   const pessoasDivisao = nomesDivisao.split(',').map((n) => n.trim()).filter(Boolean);
@@ -245,272 +379,311 @@ export default function TelaTransacao() {
     </Tocavel>
   );
 
+  const tituloEtapa1 = tipo === 'despesa' ? 'Em que você gastou?' : 'De onde veio o dinheiro?';
+
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.fundo }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      {/* Cabeçalho colorido com o valor */}
-      <Animated.View
-        style={[
-          { paddingTop: insets.top + espaco.sm, paddingHorizontal: espaco.md, paddingBottom: espaco.lg, borderBottomLeftRadius: raio.lg, borderBottomRightRadius: raio.lg },
-          fundoCabecalho,
-        ]}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: espaco.md }}>
-          <Tocavel onPress={() => router.back()} hitSlop={10} style={{ padding: 4 }}>
-            <Icone nome="close" size={26} color="#fff" />
-          </Tocavel>
-          <Texto variante="subtitulo" cor="#fff" style={{ flex: 1, textAlign: 'center', marginRight: 30 }}>
-            {idEdicao ? 'Editar transação' : 'Nova transação'}
-          </Texto>
-        </View>
-        <Segmentado<TipoTransacao>
-          opcoes={[
-            { valor: 'despesa', rotulo: 'Despesa' },
-            { valor: 'renda', rotulo: 'Receita' },
+    <View style={{ flex: 1, backgroundColor: c.fundo }}>
+      <AreaTeclado>
+        {/* Cabeçalho colorido: vermelho para despesa, verde para receita */}
+        <Animated.View
+          style={[
+            { paddingTop: insets.top + espaco.sm, paddingHorizontal: espaco.md, paddingBottom: espaco.lg, borderBottomLeftRadius: raio.lg, borderBottomRightRadius: raio.lg },
+            fundoCabecalho,
           ]}
-          valor={tipo}
-          onChange={trocarTipo}
-          fundo="rgba(0,0,0,0.18)"
-          corAtiva="rgba(255,255,255,0.25)"
-          textoAtivo="#fff"
-          textoInativo="rgba(255,255,255,0.75)"
-        />
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: espaco.lg }}>
-          <Texto variante="titulo" cor="rgba(255,255,255,0.75)" style={{ marginRight: 6 }}>
-            R$
-          </Texto>
-          <TextInput
-            style={{ fontSize: 46, fontFamily: fonte.extra, color: '#fff', minWidth: 150, paddingVertical: 0, letterSpacing: -1 }}
-            value={valor}
-            onChangeText={setValor}
-            placeholder="0,00"
-            placeholderTextColor="rgba(255,255,255,0.5)"
-            keyboardType="decimal-pad"
-            autoFocus={!idEdicao}
-          />
-        </View>
-      </Animated.View>
-
-      <ScrollView contentContainerStyle={{ padding: espaco.md, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: espaco.sm, marginBottom: espaco.md }}>
-          <Texto variante="subtitulo">Categoria</Texto>
-          <Tocavel hitSlop={8} onPress={() => router.push({ pathname: '/categoria', params: { tipo } })}>
-            <Texto variante="rotulo" cor={c.primaria} style={{ fontFamily: fonte.semi }}>
-              + Nova
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: espaco.md }}>
+            <Tocavel onPress={() => (etapa === 'valor' && !idEdicao ? setEtapa('categoria') : router.back())} hitSlop={10} style={{ padding: 4 }}>
+              <Icone nome={etapa === 'valor' && !idEdicao ? 'arrow-left' : 'close'} size={26} color="#fff" />
+            </Tocavel>
+            <Texto variante="subtitulo" cor="#fff" style={{ flex: 1, textAlign: 'center', marginRight: 30 }}>
+              {idEdicao ? 'Editar transação' : tipo === 'despesa' ? 'Nova despesa' : 'Nova receita'}
             </Texto>
-          </Tocavel>
-        </View>
-        {/* key={tipo} recria a grade para a animação de entrada rodar ao trocar Despesa/Receita */}
-        <View key={tipo} style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-          {categorias.map((cat, i) => (
-            <CelulaCategoria
-              key={cat.id}
-              cat={cat}
-              indice={i}
-              ativa={cat.id === categoriaId}
-              onPress={() => {
-                Haptics.selectionAsync();
-                if (cat.id !== categoriaId) setServicoId(null);
-                setCategoriaId(cat.id);
-              }}
-            />
-          ))}
-        </View>
+          </View>
 
-        {/* Serviços / lugares da categoria escolhida */}
-        {categoriaId !== null && (
-          <Animated.View key={categoriaId} entering={FadeIn.duration(250)} style={{ marginBottom: espaco.md }}>
-            <Texto variante="rotulo" style={{ marginBottom: espaco.sm }}>
-              Qual serviço ou lugar? (opcional)
-            </Texto>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: espaco.sm }} keyboardShouldPersistTaps="handled">
-              {servicos.map((s) => {
-                const ativo = s.id === servicoId;
-                return (
-                  <Tocavel
-                    key={s.id}
-                    onPress={() => escolherServico(s)}
-                    onLongPress={() => router.push({ pathname: '/servico', params: { id: String(s.id) } })}
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 8,
-                      paddingLeft: 6,
-                      paddingRight: 14,
-                      paddingVertical: 6,
-                      borderRadius: raio.total,
-                      borderWidth: 1.5,
-                      borderColor: ativo ? s.cor : c.borda,
-                      backgroundColor: ativo ? s.cor + '22' : c.card,
-                    }}
-                  >
-                    <IconeCirculo icone={s.icone} cor={s.cor} tamanho={28} />
-                    <Texto variante="rotulo" cor={c.texto} style={{ fontFamily: ativo ? fonte.negrito : fonte.medio }}>
-                      {s.nome}
+          {etapa === 'categoria' ? (
+            <Animated.View key="topo-categoria" entering={FadeIn.duration(250)}>
+              <Segmentado<TipoTransacao>
+                opcoes={[
+                  { valor: 'despesa', rotulo: 'Despesa' },
+                  { valor: 'renda', rotulo: 'Receita' },
+                ]}
+                valor={tipo}
+                onChange={trocarTipo}
+                fundo="rgba(0,0,0,0.18)"
+                corAtiva="rgba(255,255,255,0.25)"
+                textoAtivo="#fff"
+                textoInativo="rgba(255,255,255,0.75)"
+              />
+              <Animated.View key={tipo} entering={FadeIn.duration(300)}>
+                <Texto variante="destaque" cor="#fff" style={{ fontSize: 30, lineHeight: 36, marginTop: espaco.lg }}>
+                  {tituloEtapa1}
+                </Texto>
+              </Animated.View>
+            </Animated.View>
+          ) : (
+            <Animated.View key="topo-valor" entering={FadeIn.duration(250)} style={{ alignItems: 'center' }}>
+              <Tocavel escala={0.95} onPress={() => setEtapa('categoria')} style={{ alignItems: 'center' }} accessibilityLabel="Trocar categoria">
+                <View
+                  ref={alvoRef}
+                  collapsable={false}
+                  onLayout={() => alvoRef.current?.measureInWindow((x, y) => setAlvo({ x, y }))}
+                  style={{ width: TAM_TOPO, height: TAM_TOPO, opacity: voo ? 0 : 1 }}
+                >
+                  {catSel && <IconeCirculo icone={catSel.icone} cor={catSel.cor} tamanho={TAM_TOPO} />}
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 8 }}>
+                  <Texto variante="forte" cor="#fff">
+                    {catSel?.nome ?? 'Categoria'}
+                  </Texto>
+                  <Icone nome="chevron-down" size={18} color="rgba(255,255,255,0.8)" />
+                </View>
+              </Tocavel>
+              <Animated.View style={[{ flexDirection: 'row', alignItems: 'baseline', marginTop: espaco.sm }, estiloValor]}>
+                <Texto variante="titulo" cor="rgba(255,255,255,0.75)" style={{ marginRight: 6 }}>
+                  R$
+                </Texto>
+                <Texto variante="destaque" cor={valor ? '#fff' : 'rgba(255,255,255,0.5)'} numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 46, lineHeight: 54, letterSpacing: -1 }}>
+                  {valorNaTela(valor)}
+                </Texto>
+              </Animated.View>
+            </Animated.View>
+          )}
+        </Animated.View>
+
+        {etapa === 'categoria' ? (
+          /* Etapa 1: grade de categorias */
+          <Animated.View key="etapa-categoria" entering={FadeIn.duration(200)} exiting={FadeOut.duration(150)} style={{ flex: 1 }}>
+            <ScrollView contentContainerStyle={{ padding: espaco.md, paddingTop: espaco.lg, paddingBottom: insets.bottom + 40 }}>
+              {/* key={tipo} recria a grade para a animação de entrada rodar ao trocar Despesa/Receita */}
+              <View key={tipo} style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+                {categorias.map((cat, i) => (
+                  <CelulaCategoria key={cat.id} cat={cat} indice={i} ativa={cat.id === categoriaId} onPress={(de) => escolherCategoria(cat, de)} />
+                ))}
+                <Animated.View entering={FadeInDown.delay(Math.min(categorias.length, 16) * 22).duration(300)} style={{ width: '25%', alignItems: 'center' }}>
+                  <Tocavel onPress={() => router.push({ pathname: '/categoria', params: { tipo } })} style={{ alignItems: 'center' }}>
+                    <View style={{ width: 58, height: 58, borderRadius: 58 * 0.36, borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.textoSec, alignItems: 'center', justifyContent: 'center' }}>
+                      <Icone nome="plus" size={26} color={c.texto} />
+                    </View>
+                    <Texto variante="legenda" style={{ marginTop: 6 }}>
+                      Nova
                     </Texto>
                   </Tocavel>
-                );
-              })}
-              <Tocavel
-                onPress={() => router.push({ pathname: '/servico', params: { categoriaId: String(categoriaId) } })}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 6,
-                  paddingHorizontal: 14,
-                  paddingVertical: 10,
-                  borderRadius: raio.total,
-                  borderWidth: 1.5,
-                  borderStyle: 'dashed',
-                  borderColor: c.textoSec,
-                }}
-              >
-                <Icone nome="plus" size={16} color={c.texto} />
-                <Texto variante="rotulo" cor={c.texto} style={{ fontFamily: fonte.semi }}>
-                  Outro
-                </Texto>
-              </Tocavel>
+                </Animated.View>
+              </View>
             </ScrollView>
           </Animated.View>
-        )}
+        ) : (
+          /* Etapa 2: detalhes em cima, teclado do valor embaixo */
+          <Animated.View key="etapa-valor" entering={FadeInDown.delay(120).duration(380)} style={{ flex: 1 }}>
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: espaco.md, paddingBottom: espaco.lg }} keyboardShouldPersistTaps="handled">
+          {/* Serviços / lugares da categoria escolhida */}
+          {categoriaId !== null && (
+            <Animated.View key={categoriaId} style={{ marginBottom: espaco.md }}>
+              <Texto variante="rotulo" style={{ marginBottom: espaco.sm }}>
+                Qual serviço ou lugar? (opcional)
+              </Texto>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: espaco.sm }} keyboardShouldPersistTaps="handled">
+                {servicos.map((s) => {
+                  const ativo = s.id === servicoId;
+                  return (
+                    <Tocavel
+                      key={s.id}
+                      onPress={() => escolherServico(s)}
+                      onLongPress={() => router.push({ pathname: '/servico', params: { id: String(s.id) } })}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 8,
+                        paddingLeft: 6,
+                        paddingRight: 14,
+                        paddingVertical: 6,
+                        borderRadius: raio.total,
+                        borderWidth: 1.5,
+                        borderColor: ativo ? s.cor : c.borda,
+                        backgroundColor: ativo ? s.cor + '22' : c.card,
+                      }}
+                    >
+                      <IconeCirculo icone={s.icone} cor={s.cor} tamanho={28} />
+                      <Texto variante="rotulo" cor={c.texto} style={{ fontFamily: ativo ? fonte.negrito : fonte.medio }}>
+                        {s.nome}
+                      </Texto>
+                    </Tocavel>
+                  );
+                })}
+                <Tocavel
+                  onPress={() => router.push({ pathname: '/servico', params: { categoriaId: String(categoriaId) } })}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                    paddingHorizontal: 14,
+                    paddingVertical: 10,
+                    borderRadius: raio.total,
+                    borderWidth: 1.5,
+                    borderStyle: 'dashed',
+                    borderColor: c.textoSec,
+                  }}
+                >
+                  <Icone nome="plus" size={16} color={c.texto} />
+                  <Texto variante="rotulo" cor={c.texto} style={{ fontFamily: fonte.semi }}>
+                    Outro
+                  </Texto>
+                </Tocavel>
+              </ScrollView>
+            </Animated.View>
+          )}
 
-        <Texto variante="subtitulo" style={{ marginTop: espaco.sm, marginBottom: espaco.sm }}>
-          Conta
-        </Texto>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: espaco.sm }}>
-          {contas.map((x) => {
-            const ativa = x.id === contaId;
-            return (
+          <Texto variante="subtitulo" style={{ marginBottom: espaco.sm }}>
+            Conta
+          </Texto>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: espaco.sm }}>
+            {contas.map((x) => {
+              const ativa = x.id === contaId;
+              return (
+                <Tocavel
+                  key={x.id}
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    setContaId(x.id);
+                  }}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 8,
+                    paddingHorizontal: 12,
+                    paddingVertical: 8,
+                    borderRadius: raio.total,
+                    borderWidth: 1.5,
+                    borderColor: ativa ? x.cor : c.borda,
+                    backgroundColor: ativa ? x.cor + '1F' : c.card,
+                  }}
+                >
+                  <IconeCirculo icone={x.icone} cor={x.cor} tamanho={26} />
+                  <Texto variante="rotulo" cor={c.texto} style={{ fontFamily: ativa ? fonte.negrito : fonte.medio }}>
+                    {x.nome}
+                  </Texto>
+                </Tocavel>
+              );
+            })}
+          </ScrollView>
+
+          <Texto variante="subtitulo" style={{ marginTop: espaco.lg, marginBottom: espaco.sm }}>
+            Data
+          </Texto>
+          <View style={{ flexDirection: 'row', gap: espaco.sm, flexWrap: 'wrap' }}>
+            {chipData('Hoje', ehHoje, () => setData(new Date()))}
+            {chipData('Ontem', ehOntem, () => setData(ontem))}
+            {chipData(ehHoje || ehOntem ? 'Outra data' : formatarData(dataISO(data)), !ehHoje && !ehOntem, () => setMostrarCalendario(true), 'calendar-month-outline')}
+          </View>
+          {mostrarCalendario && (
+            <Animated.View entering={FadeIn}>
+              <DateTimePicker value={data} mode="date" maximumDate={new Date()} onChange={aoEscolherData} />
+            </Animated.View>
+          )}
+
+          {/* Parcelas (só em cartão de crédito, ao criar) */}
+          {ehCartao && tipo === 'despesa' && !idEdicao && (
+            <Animated.View entering={FadeIn.duration(250)}>
+              <Texto variante="subtitulo" style={{ marginTop: espaco.lg, marginBottom: espaco.sm }}>
+                Parcelas
+              </Texto>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: espaco.sm }}>
+                {[1, 2, 3, 4, 5, 6, 8, 10, 12, 18, 24].map((n) => chipData(n === 1 ? 'À vista' : `${n}x`, parcelas === n, () => setParcelas(n)))}
+              </ScrollView>
+              {parcelas > 1 && centavosDigitados !== null && (
+                <Texto variante="rotulo" style={{ marginTop: espaco.sm }}>
+                  {parcelas}x de {formatarReais(Math.floor(centavosDigitados / parcelas))} · uma por fatura
+                </Texto>
+              )}
+            </Animated.View>
+          )}
+          {infoParcela && (
+            <View style={{ marginTop: espaco.lg, padding: 12, borderRadius: raio.md, backgroundColor: c.card, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Icone nome="calendar-sync-outline" size={18} color={c.primaria} />
+              <Texto variante="rotulo" cor={c.texto}>
+                Parcela {infoParcela.num} de {infoParcela.total}. Alterações valem só para esta parcela.
+              </Texto>
+            </View>
+          )}
+
+          {/* Dividir a conta (só ao criar despesa) */}
+          {tipo === 'despesa' && !idEdicao && (
+            <View style={{ marginTop: espaco.lg }}>
               <Tocavel
-                key={x.id}
                 onPress={() => {
                   Haptics.selectionAsync();
-                  setContaId(x.id);
+                  setDividir(!dividir);
                 }}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 8,
-                  paddingHorizontal: 12,
-                  paddingVertical: 8,
-                  borderRadius: raio.total,
-                  borderWidth: 1.5,
-                  borderColor: ativa ? x.cor : c.borda,
-                  backgroundColor: ativa ? x.cor + '1F' : c.card,
-                }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: raio.md, backgroundColor: c.card, borderWidth: 1, borderColor: dividir ? c.primaria : c.borda }}
               >
-                <IconeCirculo icone={x.icone} cor={x.cor} tamanho={26} />
-                <Texto variante="rotulo" cor={c.texto} style={{ fontFamily: ativa ? fonte.negrito : fonte.medio }}>
-                  {x.nome}
-                </Texto>
+                <Icone nome="account-multiple-outline" size={22} color={dividir ? c.primaria : c.texto} />
+                <View style={{ flex: 1 }}>
+                  <Texto variante="forte">Dividir a conta</Texto>
+                  <Texto variante="legenda">Cada pessoa fica te devendo a parte dela</Texto>
+                </View>
+                <Icone nome={dividir ? 'checkbox-marked-circle' : 'checkbox-blank-circle-outline'} size={22} color={dividir ? c.primaria : c.textoSec} />
               </Tocavel>
-            );
-          })}
-        </ScrollView>
+              {dividir && (
+                <Animated.View entering={FadeIn.duration(250)}>
+                  <TextInput
+                    style={{ backgroundColor: c.card, borderRadius: raio.md, borderWidth: 1, borderColor: c.borda, paddingHorizontal: espaco.md, paddingVertical: 14, fontSize: 15, fontFamily: fonte.medio, color: c.texto, marginTop: espaco.sm }}
+                    value={nomesDivisao}
+                    onChangeText={setNomesDivisao}
+                    placeholder="Com quem? Ex.: João, Maria"
+                    placeholderTextColor={c.textoSec}
+                    autoCapitalize="words"
+                  />
+                  {pessoasDivisao.length > 0 && centavosDigitados !== null && (
+                    <Texto variante="rotulo" style={{ marginTop: espaco.sm }}>
+                      {pessoasDivisao.length + 1} pessoas · cada um paga {formatarReais(Math.floor(centavosDigitados / (pessoasDivisao.length + 1)))}
+                    </Texto>
+                  )}
+                </Animated.View>
+              )}
+            </View>
+          )}
 
-        <Texto variante="subtitulo" style={{ marginTop: espaco.lg, marginBottom: espaco.sm }}>
-          Data
-        </Texto>
-        <View style={{ flexDirection: 'row', gap: espaco.sm, flexWrap: 'wrap' }}>
-          {chipData('Hoje', ehHoje, () => setData(new Date()))}
-          {chipData('Ontem', ehOntem, () => setData(ontem))}
-          {chipData(ehHoje || ehOntem ? 'Outra data' : formatarData(dataISO(data)), !ehHoje && !ehOntem, () => setMostrarCalendario(true), 'calendar-month-outline')}
-        </View>
-        {mostrarCalendario && (
-          <Animated.View entering={FadeIn}>
-            <DateTimePicker value={data} mode="date" maximumDate={new Date()} onChange={aoEscolherData} />
-          </Animated.View>
-        )}
-
-        {/* Parcelas (só em cartão de crédito, ao criar) */}
-        {ehCartao && tipo === 'despesa' && !idEdicao && (
-          <Animated.View entering={FadeIn.duration(250)}>
-            <Texto variante="subtitulo" style={{ marginTop: espaco.lg, marginBottom: espaco.sm }}>
-              Parcelas
-            </Texto>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: espaco.sm }}>
-              {[1, 2, 3, 4, 5, 6, 8, 10, 12, 18, 24].map((n) => chipData(n === 1 ? 'À vista' : `${n}x`, parcelas === n, () => setParcelas(n)))}
+          <Texto variante="subtitulo" style={{ marginTop: espaco.lg, marginBottom: espaco.sm }}>
+            Descrição
+          </Texto>
+          <TextInput
+            style={{
+              backgroundColor: c.card,
+              borderRadius: raio.md,
+              borderWidth: 1,
+              borderColor: c.borda,
+              paddingHorizontal: espaco.md,
+              paddingVertical: 14,
+              fontSize: 15,
+              fontFamily: fonte.medio,
+              color: c.texto,
+            }}
+            value={comentario}
+            onChangeText={setComentario}
+            placeholder="Ex.: almoço com a equipe (opcional)"
+            placeholderTextColor={c.textoSec}
+            maxLength={120}
+          />
+              {idEdicao && (
+                <View style={{ marginTop: espaco.sm }}>
+                  <Botao texto="Duplicar para hoje" icone="content-copy" variante="secundario" onPress={duplicar} />
+                  <Botao texto="Excluir transação" icone="trash-can-outline" variante="perigo" onPress={excluir} />
+                </View>
+              )}
             </ScrollView>
-            {parcelas > 1 && centavosDigitados !== null && (
-              <Texto variante="rotulo" style={{ marginTop: espaco.sm }}>
-                {parcelas}x de {formatarReais(Math.floor(centavosDigitados / parcelas))} · uma por fatura
-              </Texto>
-            )}
+
+            <View style={{ paddingHorizontal: espaco.md, paddingTop: espaco.sm, paddingBottom: teclado ? espaco.sm : insets.bottom + espaco.sm, borderTopWidth: 1, borderColor: c.borda, backgroundColor: c.fundo }}>
+              {/* enquanto digita a descrição, o teclado do sistema ocupa o lugar do teclado numérico */}
+              {!teclado && <TecladoValor onTecla={tecla} />}
+              <View style={{ marginTop: -espaco.sm }}>
+                <Botao texto={idEdicao ? 'Salvar alterações' : 'Adicionar'} icone="check" desativado={!centavosDigitados} onPress={salvar} />
+              </View>
+            </View>
           </Animated.View>
         )}
-        {infoParcela && (
-          <View style={{ marginTop: espaco.lg, padding: 12, borderRadius: raio.md, backgroundColor: c.card, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Icone nome="calendar-sync-outline" size={18} color={c.primaria} />
-            <Texto variante="rotulo" cor={c.texto}>
-              Parcela {infoParcela.num} de {infoParcela.total}. Alterações valem só para esta parcela.
-            </Texto>
-          </View>
-        )}
+      </AreaTeclado>
 
-        {/* Dividir a conta (só ao criar despesa) */}
-        {tipo === 'despesa' && !idEdicao && (
-          <View style={{ marginTop: espaco.lg }}>
-            <Tocavel
-              onPress={() => {
-                Haptics.selectionAsync();
-                setDividir(!dividir);
-              }}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: raio.md, backgroundColor: c.card, borderWidth: 1, borderColor: dividir ? c.primaria : c.borda }}
-            >
-              <Icone nome="account-multiple-outline" size={22} color={dividir ? c.primaria : c.texto} />
-              <View style={{ flex: 1 }}>
-                <Texto variante="forte">Dividir a conta</Texto>
-                <Texto variante="legenda">Cada pessoa fica te devendo a parte dela</Texto>
-              </View>
-              <Icone nome={dividir ? 'checkbox-marked-circle' : 'checkbox-blank-circle-outline'} size={22} color={dividir ? c.primaria : c.textoSec} />
-            </Tocavel>
-            {dividir && (
-              <Animated.View entering={FadeIn.duration(250)}>
-                <TextInput
-                  style={{ backgroundColor: c.card, borderRadius: raio.md, borderWidth: 1, borderColor: c.borda, paddingHorizontal: espaco.md, paddingVertical: 14, fontSize: 15, fontFamily: fonte.medio, color: c.texto, marginTop: espaco.sm }}
-                  value={nomesDivisao}
-                  onChangeText={setNomesDivisao}
-                  placeholder="Com quem? Ex.: João, Maria"
-                  placeholderTextColor={c.textoSec}
-                  autoCapitalize="words"
-                />
-                {pessoasDivisao.length > 0 && centavosDigitados !== null && (
-                  <Texto variante="rotulo" style={{ marginTop: espaco.sm }}>
-                    {pessoasDivisao.length + 1} pessoas · cada um paga {formatarReais(Math.floor(centavosDigitados / (pessoasDivisao.length + 1)))}
-                  </Texto>
-                )}
-              </Animated.View>
-            )}
-          </View>
-        )}
-
-        <Texto variante="subtitulo" style={{ marginTop: espaco.lg, marginBottom: espaco.sm }}>
-          Descrição
-        </Texto>
-        <TextInput
-          style={{
-            backgroundColor: c.card,
-            borderRadius: raio.md,
-            borderWidth: 1,
-            borderColor: c.borda,
-            paddingHorizontal: espaco.md,
-            paddingVertical: 14,
-            fontSize: 15,
-            fontFamily: fonte.medio,
-            color: c.texto,
-          }}
-          value={comentario}
-          onChangeText={setComentario}
-          placeholder="Ex.: almoço com a equipe (opcional)"
-          placeholderTextColor={c.textoSec}
-          maxLength={120}
-        />
-
-        <View style={{ marginTop: espaco.md }}>
-          <Botao texto={idEdicao ? 'Salvar alterações' : 'Adicionar'} icone="check" onPress={salvar} />
-          {idEdicao && <Botao texto="Duplicar para hoje" icone="content-copy" variante="secundario" onPress={duplicar} />}
-          {idEdicao && <Botao texto="Excluir transação" icone="trash-can-outline" variante="perigo" onPress={excluir} />}
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      {voo && alvo && <IconeVoando key={voo.cat.id + ':' + voo.de.y} cat={voo.cat} de={voo.de} para={alvo} onFim={fimDoVoo} />}
+    </View>
   );
 }
