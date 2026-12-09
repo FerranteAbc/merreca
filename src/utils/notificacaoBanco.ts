@@ -47,6 +47,6 @@ export function lerNotificacaoBanco(titulo: string, texto: string): CompraLida |
   if (/^(sua conta|seu cartao|seu cartão|cartao|cartão|credito|crédito|debito|débito|pix)$/i.test(estabelecimento)) estabelecimento = '';
   if (!estabelecimento && titulo && !/compra|pagamento|pix|transfer/i.test(titulo)) estabelecimento = limparNome(titulo);
 
-  const credito = /credito|cartao/.test(n) && !/debito/.test(n);
+  const credito = (/credito|cartao|visa|master|elo|\u2022{2,}|\*{4}/.test(n) || /•{2,}/.test(completo)) && !/debito/.test(n);
   return { tipo, valorCentavos, estabelecimento, credito };
 }

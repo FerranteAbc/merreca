@@ -41,6 +41,7 @@ export default function TelaConta() {
   const [fechamento, setFechamento] = useState('3');
   const [vencimento, setVencimento] = useState('10');
   const [ativa, setAtiva] = useState(true);
+  const [finalCartao, setFinalCartao] = useState('');
 
   useEffect(() => {
     if (!id) return;
@@ -56,6 +57,7 @@ export default function TelaConta() {
       setFechamento(String(x.dia_fechamento));
       setVencimento(String(x.dia_vencimento));
       setAtiva(!!x.ativa);
+      setFinalCartao(x.final_cartao ?? '');
     });
   }, [db, id]);
 
@@ -75,7 +77,7 @@ export default function TelaConta() {
       if (!(lim > 0)) return Alert.alert('Informe o limite do cartão');
       if (!(df >= 1 && df <= 31 && dv >= 1 && dv <= 31)) return Alert.alert('Dias inválidos', 'Fechamento e vencimento vão de 1 a 31.');
     }
-    await salvarConta(db, { id, nome, icone, cor, saldoInicial: centavos, ativa, tipo, limite: lim, diaFechamento: df || 1, diaVencimento: dv || 10 });
+    await salvarConta(db, { id, nome, icone, cor, saldoInicial: centavos, ativa, tipo, limite: lim, diaFechamento: df || 1, diaVencimento: dv || 10, finalCartao });
     reagendarAvisos(db);
     mostrarToast(id ? 'Salvo' : tipo === 'cartao' ? 'Cartão criado' : 'Conta criada');
     router.back();
@@ -132,9 +134,26 @@ export default function TelaConta() {
         )}
       </Card>
 
+      {/* final do cartão: liga as compras lidas das notificações à conta certa */}
+      <Texto variante="rotulo" style={{ marginTop: espaco.sm, marginBottom: espaco.sm }}>
+        Final do cartão (4 últimos números, opcional)
+      </Texto>
+      <TextInput
+        style={campo}
+        value={finalCartao}
+        onChangeText={(t) => setFinalCartao(t.replace(/\D/g, '').slice(0, 4))}
+        placeholder="Ex.: 1649"
+        placeholderTextColor={c.textoSec}
+        keyboardType="number-pad"
+        maxLength={4}
+      />
+      <Texto variante="legenda" style={{ marginTop: 4 }}>
+        Quando o banco ou a Google Carteira avisar uma compra com esse final, ela entra nesta {tipo === 'cartao' ? 'fatura' : 'conta'}. Guarde só os 4 últimos.
+      </Texto>
+
       {tipo === 'conta' ? (
         <>
-          <Texto variante="rotulo" style={{ marginTop: espaco.sm, marginBottom: espaco.sm }}>
+          <Texto variante="rotulo" style={{ marginTop: espaco.md, marginBottom: espaco.sm }}>
             Saldo inicial (quanto tinha antes de usar o app)
           </Texto>
           <TextInput style={campo} value={saldoInicial} onChangeText={setSaldoInicial} placeholder="R$ 0,00" placeholderTextColor={c.textoSec} keyboardType="numbers-and-punctuation" />

@@ -26,6 +26,7 @@ export type Conta = {
   limite_centavos: number;
   dia_fechamento: number;
   dia_vencimento: number;
+  final_cartao: string | null; // só os 4 últimos dígitos
 };
 
 export type Transacao = {
@@ -92,7 +93,7 @@ export type Orcamento = {
 // PRAGMA user_version guarda em que versão o banco está. Cada bloco "if (versao < N)"
 // roda uma vez só, então quem já tem dados não perde nada ao atualizar o app.
 
-const VERSAO_ATUAL = 8;
+const VERSAO_ATUAL = 9;
 
 export async function migrarBanco(db: SQLiteDatabase) {
   await db.execAsync('PRAGMA foreign_keys = ON;');
@@ -345,6 +346,16 @@ export async function migrarBanco(db: SQLiteDatabase) {
       `);
     });
   }
+
+  if (versao < 9) {
+    // v1.6.1: 4 últimos dígitos do cartão, para ligar a notificação à conta certa
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(`
+        ALTER TABLE contas ADD COLUMN final_cartao TEXT;
+        PRAGMA user_version = 9;
+      `);
+    });
+  }
 }
 
 // ---------- Ajustes ----------
@@ -424,20 +435,27 @@ export type DadosConta = {
   limite?: number;
   diaFechamento?: number;
   diaVencimento?: number;
+  finalCartao?: string | null;
 };
 
+/** Aceita só 4 dígitos (nunca o número inteiro do cartão). */
+export function normalizarFinal(f?: string | null) {
+  const d = (f ?? '').replace(/\D/g, '');
+  return d.length === 4 ? d : null;
+}
+
 export function salvarConta(db: SQLiteDatabase, c: DadosConta) {
-  const extras = [c.tipo ?? 'conta', c.limite ?? 0, c.diaFechamento ?? 1, c.diaVencimento ?? 10];
+  const extras = [c.tipo ?? 'conta', c.limite ?? 0, c.diaFechamento ?? 1, c.diaVencimento ?? 10, normalizarFinal(c.finalCartao)];
   if (c.id) {
     return db.runAsync(
       `UPDATE contas SET nome = ?, icone = ?, cor = ?, saldo_inicial_centavos = ?, ativa = ?,
-              tipo = ?, limite_centavos = ?, dia_fechamento = ?, dia_vencimento = ? WHERE id = ?`,
+              tipo = ?, limite_centavos = ?, dia_fechamento = ?, dia_vencimento = ?, final_cartao = ? WHERE id = ?`,
       [c.nome.trim(), c.icone, c.cor, c.saldoInicial, c.ativa ? 1 : 0, ...extras, c.id],
     );
   }
   return db.runAsync(
-    `INSERT INTO contas (nome, icone, cor, saldo_inicial_centavos, tipo, limite_centavos, dia_fechamento, dia_vencimento)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO contas (nome, icone, cor, saldo_inicial_centavos, tipo, limite_centavos, dia_fechamento, dia_vencimento, final_cartao)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [c.nome.trim(), c.icone, c.cor, c.saldoInicial, ...extras],
   );
 }

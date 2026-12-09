@@ -90,6 +90,13 @@ O build é feito na nuvem da Expo (EAS Build), de graça. Não precisa de Androi
 - Permissões desnecessárias bloqueadas (microfone, armazenamento externo, sobreposição de tela)
 - Ícone e nome próprios na tela do celular
 
+## Novidades da versão 1.6.1
+
+- **Final do cartão:** em cada conta ou cartão dá para informar os 4 últimos números. Se a notificação (do banco ou da Google Carteira) citar "final 1649" ou "•••• 1649", a compra vai para essa conta, mesmo que outro app tenha avisado
+- **Repetidos mais espertos:** só um lançamento feito à mão marca a notificação como repetida, e cada um cobre uma compra só. Duas notificações iguais nunca se anulam, e metrô, ônibus, trem e bilhete nunca contam como repetidos (ida e volta no mesmo dia)
+- **Google Carteira e Samsung Wallet:** a loja vem do título, e a compra vai para o cartão citado no texto (ou para o seu único cartão)
+- Avisos republicados pelo app do banco em menos de 3 minutos são ignorados no próprio serviço nativo
+
 ## Novidades da versão 1.6
 
 - **Compras dos bancos (Android):** com a permissão "Acesso a notificações", o Merreca lê os avisos de compra do Nubank, Inter, Itaú, C6, Samsung Wallet e outros, e lança sozinho com categoria, serviço e conta (crédito vai para o cartão, débito para a conta). O que parecer repetido fica para revisar. Feito com um módulo nativo próprio (`modules/leitor-notificacoes`, Kotlin): notificações de outros apps são descartadas na hora

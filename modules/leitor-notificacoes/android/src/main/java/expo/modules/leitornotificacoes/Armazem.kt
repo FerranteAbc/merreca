@@ -12,6 +12,8 @@ object Armazem {
   private const val ARQUIVO = "merreca_leitor_notificacoes"
   private const val CHAVE_FILA = "fila"
   private const val CHAVE_ATIVO = "ativo"
+  private const val CHAVE_VISTOS = "vistos"
+  private const val JANELA_REPETICAO_MS = 3 * 60 * 1000L
   private const val MAXIMO = 60
 
   /**
@@ -65,6 +67,31 @@ object Armazem {
     val nova = JSONArray()
     for (i in inicio until fila.length()) nova.put(fila.get(i))
     prefs(ctx).edit().putString(CHAVE_FILA, nova.toString()).apply()
+  }
+
+  /**
+   * O mesmo aviso às vezes é publicado de novo (atualização da notificação).
+   * Se o mesmo id apareceu há menos de 3 minutos, é repetição; compras de verdade
+   * com o mesmo valor (metrô na ida e na volta) acontecem com horas de diferença.
+   */
+  @Synchronized
+  fun jaVistoAgora(ctx: Context, id: String, agora: Long): Boolean {
+    val vistos = try {
+      JSONObject(prefs(ctx).getString(CHAVE_VISTOS, "{}") ?: "{}")
+    } catch (e: Exception) {
+      JSONObject()
+    }
+    val limpos = JSONObject()
+    val chaves = vistos.keys()
+    while (chaves.hasNext()) {
+      val k = chaves.next()
+      val t = vistos.optLong(k, 0L)
+      if (agora - t < JANELA_REPETICAO_MS) limpos.put(k, t)
+    }
+    val repetido = limpos.has(id)
+    limpos.put(id, agora)
+    prefs(ctx).edit().putString(CHAVE_VISTOS, limpos.toString()).apply()
+    return repetido
   }
 
   @Synchronized

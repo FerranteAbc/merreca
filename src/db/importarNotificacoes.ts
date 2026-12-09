@@ -34,8 +34,40 @@ export function pendentesNativas(): NotificacaoBanco[] {
   }
 }
 
+/** Carteiras digitais: a compra é sempre no cartão, e o banco vem escrito no texto (ou não vem). */
+const CARTEIRAS = ['Samsung Wallet', 'Google Wallet'];
+
+/** Gastos que se repetem no mesmo dia com o mesmo valor (ida e volta): nunca contam como repetidos. */
+export function ehGastoRepetivel(nomeCategoria: string, nomeServico: string | null, texto: string) {
+  const t = normalizar(`${nomeCategoria} ${nomeServico ?? ''} ${texto}`);
+  return /\b(transporte|metro|onibus|trem|cptm|sptrans|bilhete|cartao top|top|brt|vlt|barca)\b/.test(t);
+}
+
 /** Conta do banco da notificação: "Nubank" acha a conta/cartão com "nu" no nome. */
-export function contaDoBanco(banco: string, credito: boolean, contas: Pick<Conta, 'id' | 'nome' | 'tipo'>[]) {
+/** "final 1649", "•••• 1649", "**** 1649", "terminado em 1649" -> "1649" */
+export function finalNoTexto(texto: string) {
+  const m = texto.match(/(?:final(?:izado)?|terminad[oa]\s+em|[•*·.]{2,}|x{4})\s*(\d{4})\b/i);
+  return m ? m[1] : null;
+}
+
+export function contaDoBanco(banco: string, credito: boolean, contas: Pick<Conta, 'id' | 'nome' | 'tipo' | 'final_cartao'>[], textoNotificacao = '') {
+  // 1º: o final do cartão citado na notificação decide, seja qual for o app que avisou
+  const fim = finalNoTexto(textoNotificacao);
+  const porFinal = fim ? contas.find((c) => c.final_cartao === fim) : undefined;
+  if (porFinal) return porFinal.id;
+
+  if (CARTEIRAS.includes(banco)) {
+    // Google Carteira / Samsung Wallet: procura o banco citado no texto ("Nubank •••• 1234")
+    const t = ` ${normalizar(textoNotificacao)} `;
+    const citado = contas.filter((c) => {
+      const chave = normalizar(c.nome).split(' ')[0];
+      return chave.length >= 2 && (t.includes(` ${chave} `) || (chave === 'nu' && t.includes(' nubank ')));
+    });
+    const cartaoCitado = citado.find((c) => c.tipo === 'cartao') ?? citado[0];
+    if (cartaoCitado) return cartaoCitado.id;
+    const cartoes = contas.filter((c) => c.tipo === 'cartao');
+    return cartoes.length === 1 ? cartoes[0].id : null; // um cartão só: é ele
+  }
   const chave = normalizar(banco).split(' ')[0]; // "nubank", "inter", "itau", "c6"...
   const doBanco = contas.filter((c) => normalizar(c.nome).includes(chave) || (chave === 'nubank' && /\bnu\b/.test(normalizar(c.nome))));
   const preferida = doBanco.find((c) => (credito ? c.tipo === 'cartao' : c.tipo !== 'cartao'));
@@ -49,6 +81,8 @@ export async function montarSugestoes(db: SQLiteDatabase, fila: NotificacaoBanco
   const contas = await listarContas(db);
   const sugestoes: Sugestao[] = [];
   const ignoradas: string[] = [];
+  const importados = new Set((await listarImportados(db)).map((i) => i.tid)); // lançados pelas notificações
+  const usados = new Set<number>(); // lançamentos à mão já usados para marcar uma repetida
 
   for (const n of fila) {
     const lida = lerNotificacaoBanco(n.titulo, n.texto);
@@ -66,22 +100,36 @@ export async function montarSugestoes(db: SQLiteDatabase, fila: NotificacaoBanco
       continue;
     }
     const data = dataISO(new Date(n.quando));
-    const contaId = contaDoBanco(n.banco, lida.credito, contas) ?? base?.contaId ?? contas[0].id;
-    // mesmo valor e tipo num intervalo de um dia: provavelmente você já lançou à mão
-    const igual = await db.getFirstAsync<{ id: number }>(
-      `SELECT id FROM transacoes WHERE valor_centavos = ? AND tipo = ? AND data BETWEEN date(?, '-1 day') AND date(?, '+1 day') LIMIT 1`,
-      [lida.valorCentavos, lida.tipo, data, data],
-    );
+    const contaId = contaDoBanco(n.banco, lida.credito, contas, `${n.titulo} ${n.texto}`) ?? base?.contaId ?? contas[0].id;
+    const servicoId = base && base.tipo === lida.tipo ? base.servicoId : null;
+
+    // Repetido = você já lançou à mão o mesmo valor por perto (um dia antes ou depois).
+    // Cada notificação é uma compra de verdade, então duas notificações iguais (metrô na ida e
+    // na volta) nunca se anulam: só lançamentos feitos à mão contam, e cada um "cobre" uma só.
+    let duplicada = false;
+    const nomeCat = categorias.find((c) => c.id === categoriaId)?.nome ?? '';
+    const nomeServ = servicos.find((x) => x.id === servicoId)?.nome ?? null;
+    if (!ehGastoRepetivel(nomeCat, nomeServ, `${n.titulo} ${n.texto}`)) {
+      const candidatos = await db.getAllAsync<{ id: number }>(
+        `SELECT id FROM transacoes WHERE valor_centavos = ? AND tipo = ? AND data BETWEEN date(?, '-1 day') AND date(?, '+1 day')`,
+        [lida.valorCentavos, lida.tipo, data, data],
+      );
+      const livre = candidatos.find((c) => !importados.has(c.id) && !usados.has(c.id));
+      if (livre) {
+        usados.add(livre.id);
+        duplicada = true;
+      }
+    }
     sugestoes.push({
       notificacao: n,
       tipo: lida.tipo,
       valorCentavos: lida.valorCentavos,
       categoriaId,
-      servicoId: base && base.tipo === lida.tipo ? base.servicoId : null,
+      servicoId,
       contaId,
       data,
       comentario: lida.estabelecimento,
-      duplicada: !!igual,
+      duplicada,
     });
   }
   return { sugestoes, ignoradas };
@@ -113,7 +161,7 @@ export async function listarImportados(db: SQLiteDatabase): Promise<Importado[]>
 async function anotarImportado(db: SQLiteDatabase, i: Importado) {
   const lista = await listarImportados(db);
   lista.unshift(i);
-  await definirAjuste(db, 'importadosBanco', JSON.stringify(lista.slice(0, 30)));
+  await definirAjuste(db, 'importadosBanco', JSON.stringify(lista.slice(0, 100)));
 }
 
 export async function lancarAutomatico(db: SQLiteDatabase) {

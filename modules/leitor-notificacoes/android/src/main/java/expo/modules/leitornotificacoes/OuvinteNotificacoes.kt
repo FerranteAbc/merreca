@@ -25,6 +25,11 @@ class OuvinteNotificacoes : NotificationListenerService() {
         ?.toString()?.take(500) ?: ""
       if (!(titulo + " " + texto).contains("R$")) return
 
+      // mesmo aviso publicado de novo em poucos minutos: ignora
+      val assinatura = sbn.key + "|" + (titulo + "|" + texto).hashCode()
+      val agora = System.currentTimeMillis()
+      if (Armazem.jaVistoAgora(this, assinatura, agora)) return
+
       val item = JSONObject()
       item.put("id", sbn.key + "|" + sbn.postTime)
       item.put("pacote", pacote)
