@@ -19,10 +19,11 @@ import { empacotarBolhas } from '../utils/bolhas';
 import { mesAtual, nomeDoMes } from '../utils/formato';
 import { useFocoEDados } from '../utils/recarregar';
 
+import { comTransicao } from '../components/DepoisDaTransicao';
 type Visao = 'categorias' | 'servicos';
 const ALTURA_BOLHAS = 300;
 
-export default function TelaRelatorio() {
+function TelaRelatorio() {
   const db = useSQLiteContext();
   const { c, ocultarValores, setOcultarValores, nome } = useTema();
   const dinheiro = useDinheiro();
@@ -201,3 +202,5 @@ export default function TelaRelatorio() {
     </ScrollView>
   );
 }
+
+export default comTransicao(TelaRelatorio);

@@ -13,6 +13,7 @@ import { espaco, fonte, raio, useTema } from '../tema';
 import { formatarReais } from '../utils/formato';
 import { aporteParaMeta, aVistaOuParcelado, financiamento, mesesParaMeta, valorFuturo } from '../utils/simuladores';
 
+import { comTransicao } from '../components/DepoisDaTransicao';
 type Sim = 'investir' | 'meta' | 'financiar' | 'avista';
 
 const SIMS: { id: Sim; titulo: string; icone: string; texto: string }[] = [
@@ -254,7 +255,7 @@ function SimAVista() {
   );
 }
 
-export default function TelaSimuladores() {
+function TelaSimuladores() {
   const { c } = useTema();
   const insets = useSafeAreaInsets();
   const { sim } = useLocalSearchParams<{ sim?: Sim }>();
@@ -310,3 +311,5 @@ export default function TelaSimuladores() {
     </AreaTeclado>
   );
 }
+
+export default comTransicao(TelaSimuladores);

@@ -155,7 +155,7 @@ export default function TelaExtrato() {
       }
       renderItem={({ item, index }) => (
         <Animated.View
-          entering={FadeInDown.delay(Math.min(index * 50, 300)).duration(320)}
+          entering={index < 6 ? FadeInDown.delay(index * 40).duration(260) : undefined}
           layout={LinearTransition.duration(320)}
         >
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: espaco.md, marginBottom: 6, paddingHorizontal: 4 }}>

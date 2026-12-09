@@ -90,6 +90,14 @@ O build é feito na nuvem da Expo (EAS Build), de graça. Não precisa de Androi
 - Permissões desnecessárias bloqueadas (microfone, armazenamento externo, sobreposição de tela)
 - Ícone e nome próprios na tela do celular
 
+## Novidades da versão 1.10.1
+
+- **Transições mais lisas:**
+  - telas pesadas (Quem me deve, Compras dos bancos, Viagens, Relatório, Agenda, Evolução...) mostram um esqueleto leve durante o deslize e só carregam depois que ele termina;
+  - Limites, Caixinhas e Gastos fixos abertos pelos Ajustes viraram telas próprias, em vez de pular para a aba Planejar;
+  - as abas escondidas ficam "congeladas" e são preparadas em segundo plano logo depois da abertura, então trocar de aba não engasga;
+  - o Extrato anima só os primeiros itens.
+
 ## Novidades da versão 1.10
 
 - **Quem me deve com contatos:** escolha a pessoa direto dos contatos do celular.

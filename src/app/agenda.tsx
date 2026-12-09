@@ -17,6 +17,7 @@ import { dataISO, deslocarMes, mesAtual, nomeDoMes } from '../utils/formato';
 import { avisarMudancaDeDados, useFocoEDados } from '../utils/recarregar';
 import { reagendarAvisos } from '../utils/notificacoes';
 
+import { comTransicao } from '../components/DepoisDaTransicao';
 const SEMANA = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
 function diasAte(data: string, hoje: string) {
@@ -37,7 +38,7 @@ function quando(data: string, hoje: string) {
 }
 
 /** Agenda: boletos, faturas, gastos fixos e viagens num calendário, com o Google Agenda junto. */
-export default function TelaAgenda() {
+function TelaAgenda() {
   const db = useSQLiteContext();
   const { c } = useTema();
   const insets = useSafeAreaInsets();
@@ -403,3 +404,5 @@ export default function TelaAgenda() {
     </View>
   );
 }
+
+export default comTransicao(TelaAgenda);

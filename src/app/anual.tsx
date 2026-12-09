@@ -11,12 +11,13 @@ import { visaoAnual } from '../db/evolucao';
 import { espaco, fonte, raio, useDinheiro, useTema } from '../tema';
 import { useFocoEDados } from '../utils/recarregar';
 
+import { comTransicao } from '../components/DepoisDaTransicao';
 type Dados = Awaited<ReturnType<typeof visaoAnual>>;
 
 const nomeMes = (m: string, forma: 'short' | 'long' = 'short') =>
   new Date(Number(m.slice(0, 4)), Number(m.slice(5)) - 1, 1).toLocaleDateString('pt-BR', { month: forma }).replace('.', '');
 
-export default function TelaAnual() {
+function TelaAnual() {
   const db = useSQLiteContext();
   const { c, ocultarValores, setOcultarValores } = useTema();
   const dinheiro = useDinheiro();
@@ -179,3 +180,5 @@ export default function TelaAnual() {
     </ScrollView>
   );
 }
+
+export default comTransicao(TelaAnual);

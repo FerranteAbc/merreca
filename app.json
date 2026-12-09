@@ -2,7 +2,7 @@
   "expo": {
     "name": "Merreca",
     "slug": "merreca",
-    "version": "1.10.0",
+    "version": "1.10.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -17,7 +17,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.pedroferrante.merreca",
-      "versionCode": 18,
+      "versionCode": 19,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",

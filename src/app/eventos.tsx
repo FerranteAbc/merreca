@@ -13,7 +13,8 @@ import { espaco, raio, useDinheiro, useTema } from '../tema';
 import { dataISO, formatarData } from '../utils/formato';
 import { useFocoEDados } from '../utils/recarregar';
 
-export default function TelaEventos() {
+import { comTransicao } from '../components/DepoisDaTransicao';
+function TelaEventos() {
   const db = useSQLiteContext();
   const { c } = useTema();
   const dinheiro = useDinheiro();
@@ -92,3 +93,5 @@ export default function TelaEventos() {
     </View>
   );
 }
+
+export default comTransicao(TelaEventos);

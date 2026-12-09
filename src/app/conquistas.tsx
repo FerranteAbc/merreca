@@ -17,8 +17,9 @@ import { obterMoldura } from '../tema/molduras';
 import { useConquistas } from '../utils/useConquistas';
 import { useFocoEDados } from '../utils/recarregar';
 
+import { comTransicao } from '../components/DepoisDaTransicao';
 /** Conquistas e os prêmios que cada uma libera (molduras, fundos e cores). */
-export default function TelaConquistas() {
+function TelaConquistas() {
   const db = useSQLiteContext();
   const { c, setMoldura, setFundoInicio, setAcento, moldura, fundoInicio, acento } = useTema();
   const insets = useSafeAreaInsets();
@@ -146,3 +147,5 @@ export default function TelaConquistas() {
     </ScrollView>
   );
 }
+
+export default comTransicao(TelaConquistas);

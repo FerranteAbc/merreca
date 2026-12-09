@@ -16,7 +16,8 @@ import { formatarData } from '../utils/formato';
 import { avisarMudancaDeDados } from '../utils/recarregar';
 import { pedirPermissao } from '../utils/notificacoes';
 
-export default function TelaLeitor() {
+import { comTransicao } from '../components/DepoisDaTransicao';
+function TelaLeitor() {
   const db = useSQLiteContext();
   const { c } = useTema();
   const { disfarce } = useModo();
@@ -194,3 +195,5 @@ export default function TelaLeitor() {
     </ScrollView>
   );
 }
+
+export default comTransicao(TelaLeitor);

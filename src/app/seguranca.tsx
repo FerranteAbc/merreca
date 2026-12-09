@@ -13,6 +13,7 @@ import { useModo } from '../seguranca/modo';
 import { definirPin, limparAcessos, listarAcessos, removerPin, temPin, type Acesso, type TipoPin } from '../seguranca/pin';
 import { espaco, raio, useTema } from '../tema';
 
+import { comTransicao } from '../components/DepoisDaTransicao';
 const ROTULO_METODO: Record<Acesso['m'], string> = {
   biometria: 'Digital / rosto',
   pin: 'PIN do app',
@@ -85,7 +86,7 @@ function CriarPin({ tipo, onFechar }: { tipo: TipoPin | null; onFechar: (salvou:
   );
 }
 
-export default function TelaSeguranca() {
+function TelaSeguranca() {
   const { c, bloqueio } = useTema();
   const { disfarce } = useModo();
   const insets = useSafeAreaInsets();
@@ -249,3 +250,5 @@ export default function TelaSeguranca() {
     </ScrollView>
   );
 }
+
+export default comTransicao(TelaSeguranca);

@@ -77,6 +77,9 @@ function Navegacao() {
         <Stack.Screen name="agenda" options={{ headerShown: false }} />
         <Stack.Screen name="conquistas" options={{ headerShown: false }} />
         <Stack.Screen name="permissoes" options={{ headerShown: false }} />
+        <Stack.Screen name="limites" options={{ title: 'Limites por categoria' }} />
+        <Stack.Screen name="caixinhas" options={{ title: 'Caixinhas' }} />
+        <Stack.Screen name="fixos" options={{ title: 'Gastos fixos' }} />
         <Stack.Screen name="agenda-item" options={{ title: 'Na agenda', presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="leitor" options={{ title: 'Compras dos bancos' }} />
         <Stack.Screen name="permissao-leitor" options={{ headerShown: false, presentation: 'modal' }} />

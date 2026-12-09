@@ -29,6 +29,20 @@ export default function TabsLayout() {
   const { disfarce } = useModo();
 
   // ao abrir o app: lança os gastos fixos do dia e atualiza os lembretes
+  // monta as outras abas em segundo plano logo depois da inicial: a troca de aba fica instantânea
+  useEffect(() => {
+    const t = setTimeout(() => {
+      for (const rota of ['/transacoes', '/orcamentos', '/assistente'] as const) {
+        try {
+          router.prefetch(rota);
+        } catch {
+          // sem problema: a aba monta ao tocar
+        }
+      }
+    }, 1200);
+    return () => clearTimeout(t);
+  }, []);
+
   useEffect(() => {
     if (!nome) return;
     const lancar = async () => {
@@ -110,6 +124,8 @@ export default function TabsLayout() {
         headerShown: false, // cada aba desenha seu próprio cabeçalho grande
         sceneStyle: { backgroundColor: c.fundo },
         animation: 'shift',
+        // aba escondida "congela": não re-renderiza nem roda animações enquanto você está em outra
+        freezeOnBlur: true,
       }}
     >
       <Tabs.Screen name="index" />

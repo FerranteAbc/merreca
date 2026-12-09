@@ -265,7 +265,7 @@ export default function TelaAjustes() {
       <View style={{ flexDirection: 'row', gap: 10, marginTop: espaco.lg }}>
         {estatistica(numeros.transacoes, 'Transações', 'swap-horizontal', 0, () => router.navigate('/transacoes'))}
         {estatistica(numeros.contas, 'Contas', 'wallet-outline', 1, () => router.push('/contas'))}
-        {estatistica(numeros.limites, 'Limites', 'bullseye-arrow', 2, () => router.navigate({ pathname: '/orcamentos', params: { aba: 'limites' } }))}
+        {estatistica(numeros.limites, 'Limites', 'bullseye-arrow', 2, () => router.push('/limites'))}
       </View>
 
       <Secao titulo="Aparência" />
@@ -447,9 +447,9 @@ export default function TelaAjustes() {
       <Opcao icone="account-cash-outline" texto="Quem me deve" onPress={() => router.push('/dividas')} />
       <Opcao icone="bell-ring-outline" texto="Compras dos bancos" detalhe="Lança sozinho o que o Nubank e outros avisam" onPress={() => router.push('/leitor')} />
       <Opcao icone="airplane" texto="Viagens e eventos" detalhe="Orçamento, datas e quanto custou" onPress={() => router.push('/eventos')} />
-      <Opcao icone="bullseye-arrow" texto="Limites por categoria" onPress={() => router.push({ pathname: '/orcamentos', params: { aba: 'limites' } })} />
-      <Opcao icone="piggy-bank-outline" texto="Caixinhas" onPress={() => router.push({ pathname: '/orcamentos', params: { aba: 'caixinhas' } })} />
-      <Opcao icone="calendar-refresh-outline" texto="Gastos fixos" onPress={() => router.push({ pathname: '/orcamentos', params: { aba: 'fixos' } })} />
+      <Opcao icone="bullseye-arrow" texto="Limites por categoria" onPress={() => router.push('/limites')} />
+      <Opcao icone="piggy-bank-outline" texto="Caixinhas" onPress={() => router.push('/caixinhas')} />
+      <Opcao icone="calendar-refresh-outline" texto="Gastos fixos" onPress={() => router.push('/fixos')} />
       <Opcao icone="chart-bubble" texto="Relatório do mês" detalhe="Bolhas, calendário de gastos e exportar" onPress={() => router.push('/relatorio')} />
 
       <Secao titulo="Dados" />

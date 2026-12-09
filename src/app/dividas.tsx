@@ -13,9 +13,10 @@ import { criarDivida, excluirDivida, listarDividas, mensagemDeCobranca, receberD
 import { espaco, fonte, raio, useDinheiro, useTema } from '../tema';
 import { formatarData, textoParaCentavos } from '../utils/formato';
 
+import { comTransicao } from '../components/DepoisDaTransicao';
 type Filtro = 'pendentes' | 'todas';
 
-export default function TelaDividas() {
+function TelaDividas() {
   const db = useSQLiteContext();
   const { c } = useTema();
   const dinheiro = useDinheiro();
@@ -237,3 +238,5 @@ export default function TelaDividas() {
     </View>
   );
 }
+
+export default comTransicao(TelaDividas);

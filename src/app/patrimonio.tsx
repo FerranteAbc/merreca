@@ -24,9 +24,10 @@ import { espaco, fonte, raio, useDinheiro, useTema } from '../tema';
 import { formatarData } from '../utils/formato';
 import { useFocoEDados } from '../utils/recarregar';
 
+import { comTransicao } from '../components/DepoisDaTransicao';
 const mesCurto = (m: string) => new Date(Number(m.slice(0, 4)), Number(m.slice(5)) - 1, 1).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
 
-export default function TelaPatrimonio() {
+function TelaPatrimonio() {
   const db = useSQLiteContext();
   const { c, ocultarValores, setOcultarValores } = useTema();
   const dinheiro = useDinheiro();
@@ -208,3 +209,5 @@ export default function TelaPatrimonio() {
     </ScrollView>
   );
 }
+
+export default comTransicao(TelaPatrimonio);

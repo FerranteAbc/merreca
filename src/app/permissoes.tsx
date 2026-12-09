@@ -13,11 +13,12 @@ import { Tocavel } from '../components/Tocavel';
 import { BotaoCirculo, Icone, IconeCirculo } from '../components/ui';
 import { espaco, fonte, raio, useTema } from '../tema';
 
+import { comTransicao } from '../components/DepoisDaTransicao';
 type Estado = 'ok' | 'pedir' | 'negado' | 'indisponivel';
 type Item = { id: string; icone: string; cor: string; titulo: string; texto: string; estado: Estado; ligar: () => Promise<void> | void; opcional?: boolean };
 
 /** Todas as permissões do app num lugar só: o que cada uma faz, se está ligada e um botão para ligar. */
-export default function TelaPermissoes() {
+function TelaPermissoes() {
   const { c } = useTema();
   const insets = useSafeAreaInsets();
   const [estados, setEstados] = useState<Record<string, Estado>>({});
@@ -192,3 +193,5 @@ export default function TelaPermissoes() {
     </ScrollView>
   );
 }
+
+export default comTransicao(TelaPermissoes);

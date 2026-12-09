@@ -16,9 +16,10 @@ import { datasDaFatura, mesDaFatura } from '../utils/fatura';
 import { dataISO } from '../utils/formato';
 import { useFocoEDados } from '../utils/recarregar';
 
+import { comTransicao } from '../components/DepoisDaTransicao';
 type InfoCartao = { faturaAtual: number; vence: string };
 
-export default function TelaContas() {
+function TelaContas() {
   const db = useSQLiteContext();
   const { c } = useTema();
   const dinheiro = useDinheiro();
@@ -162,3 +163,5 @@ function BarraLimite({ valor, maximo, cor }: { valor: number; maximo: number; co
     </View>
   );
 }
+
+export default comTransicao(TelaContas);

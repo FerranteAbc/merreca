@@ -13,6 +13,7 @@ import { espaco, fonte, raio, useTema } from '../tema';
 import { formatarData } from '../utils/formato';
 import { useFocoEDados } from '../utils/recarregar';
 
+import { comTransicao } from '../components/DepoisDaTransicao';
 const ROTULO: Record<Alerta['tipo'], string> = {
   padrao: 'Fora do padrão',
   limite: 'Limite',
@@ -23,7 +24,7 @@ const ROTULO: Record<Alerta['tipo'], string> = {
   retro: 'Retrospectiva',
 };
 
-export default function TelaNotificacoes() {
+function TelaNotificacoes() {
   const db = useSQLiteContext();
   const { c } = useTema();
   const { disfarce } = useModo();
@@ -89,3 +90,5 @@ export default function TelaNotificacoes() {
     </ScrollView>
   );
 }
+
+export default comTransicao(TelaNotificacoes);

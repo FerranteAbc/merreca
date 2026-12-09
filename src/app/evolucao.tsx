@@ -13,6 +13,7 @@ import { espaco, fonte, raio, useDinheiro, useTema } from '../tema';
 import { mesAtual } from '../utils/formato';
 import { useFocoEDados } from '../utils/recarregar';
 
+import { comTransicao } from '../components/DepoisDaTransicao';
 type Item = MesEvolucao & { nota: Nota };
 const CirculoAnimado = Animated.createAnimatedComponent(Circle);
 
@@ -73,7 +74,7 @@ function LinhaNotas({ itens, largura, selecionado }: { itens: Item[]; largura: n
   );
 }
 
-export default function TelaEvolucao() {
+function TelaEvolucao() {
   const db = useSQLiteContext();
   const { c, ocultarValores, setOcultarValores } = useTema();
   const dinheiro = useDinheiro();
@@ -276,3 +277,5 @@ export default function TelaEvolucao() {
     </ScrollView>
   );
 }
+
+export default comTransicao(TelaEvolucao);
