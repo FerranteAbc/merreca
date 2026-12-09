@@ -673,7 +673,7 @@ export async function apagarDados(db: SQLiteDatabase) {
       DELETE FROM patrimonio_historico;
       DELETE FROM agenda;
       UPDATE contas SET saldo_inicial_centavos = 0;
-      DELETE FROM ajustes WHERE chave IN ('nome', 'bloqueio', 'ocultarValores', 'fotoPerfil', 'alertasLidos', 'importadosBanco', 'convidouLeitor', 'tratamento', 'leitorAutomatico', 'avisoRetrospectiva', 'agendaSincronizar', 'agendaCalendario', 'agendaCalendarioNome', 'agendaEventos', 'agendaLerCelular', 'avisadasConfirmar', 'limpouCotacao');
+      DELETE FROM ajustes WHERE chave IN ('nome', 'bloqueio', 'ocultarValores', 'fotoPerfil', 'alertasLidos', 'importadosBanco', 'convidouLeitor', 'tratamento', 'leitorAutomatico', 'avisoRetrospectiva', 'agendaSincronizar', 'agendaCalendario', 'agendaCalendarioNome', 'agendaEventos', 'agendaLerCelular', 'avisadasConfirmar', 'limpouCotacao', 'conquistas', 'moldura', 'testador', 'sessaoEncerrada', 'pediuAvisos');
     `);
   });
 }

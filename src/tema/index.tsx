@@ -117,6 +117,17 @@ export const ACENTOS = {
     escuro: { destaque: '#40E0D0', sobreDestaque: '#002B27', primaria: '#06B6D4', primariaEscura: '#155E75' },
     claro: { destaque: '#0891B2', sobreDestaque: '#FFFFFF', primaria: '#0891B2', primariaEscura: '#155E75' },
   },
+  // exclusivas (conquistas)
+  esmeralda: {
+    nome: 'Esmeralda',
+    escuro: { destaque: '#34D399', sobreDestaque: '#022C22', primaria: '#10B981', primariaEscura: '#065F46' },
+    claro: { destaque: '#059669', sobreDestaque: '#FFFFFF', primaria: '#059669', primariaEscura: '#065F46' },
+  },
+  rubi: {
+    nome: 'Rubi',
+    escuro: { destaque: '#FB7185', sobreDestaque: '#2B0510', primaria: '#E11D48', primariaEscura: '#881337' },
+    claro: { destaque: '#BE123C', sobreDestaque: '#FFFFFF', primaria: '#BE123C', primariaEscura: '#881337' },
+  },
   menta: {
     nome: 'Menta',
     escuro: { destaque: '#5EEAD4', sobreDestaque: '#042F2B', primaria: '#14B8A6', primariaEscura: '#115E59' },
@@ -164,6 +175,8 @@ type ContextoTema = {
   setAcento: (a: Acento) => void;
   foto: string | null;
   setFoto: (uri: string | null) => void;
+  moldura: string;
+  setMoldura: (id: string) => void;
   pronto: boolean;
 };
 
@@ -181,6 +194,7 @@ export function TemaProvider({ children }: { children: React.ReactNode }) {
   const [bloquearPrints, setPrintsEstado] = useState(false);
   const [acento, setAcentoEstado] = useState<Acento>('prata');
   const [foto, setFotoEstado] = useState<string | null>(null);
+  const [moldura, setMolduraEstado] = useState('nenhuma');
   const [pronto, setPronto] = useState(false);
 
   useEffect(() => {
@@ -193,6 +207,7 @@ export function TemaProvider({ children }: { children: React.ReactNode }) {
       setPrintsEstado(a.bloquearPrints === '1');
       if (a.acento && a.acento in ACENTOS) setAcentoEstado(a.acento as Acento);
       setFotoEstado(a.fotoPerfil || null);
+      setMolduraEstado(a.moldura || 'nenhuma');
       setPronto(true);
     });
   }, [db]);
@@ -251,6 +266,14 @@ export function TemaProvider({ children }: { children: React.ReactNode }) {
     [db],
   );
 
+  const setMoldura = useCallback(
+    (id: string) => {
+      setMolduraEstado(id);
+      definirAjuste(db, 'moldura', id);
+    },
+    [db],
+  );
+
   const setAcento = useCallback(
     (v: Acento) => {
       setAcentoEstado(v);
@@ -280,9 +303,11 @@ export function TemaProvider({ children }: { children: React.ReactNode }) {
       setAcento,
       foto,
       setFoto,
+      moldura,
+      setMoldura,
       pronto,
     }),
-    [escuro, preferencia, setPreferencia, ocultarValores, setOcultarValores, nome, setNome, bloqueio, setBloqueio, fundoInicio, setFundoInicio, bloquearPrints, setBloquearPrints, acento, setAcento, foto, setFoto, pronto],
+    [escuro, preferencia, setPreferencia, ocultarValores, setOcultarValores, nome, setNome, bloqueio, setBloqueio, fundoInicio, setFundoInicio, bloquearPrints, setBloquearPrints, acento, setAcento, foto, setFoto, moldura, setMoldura, pronto],
   );
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>;
 }

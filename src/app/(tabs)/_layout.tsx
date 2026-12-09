@@ -6,6 +6,7 @@ import { mostrarToast } from '../../components/Toast';
 import { gerarRecorrentes } from '../../db/extras';
 import { avisarLancamentosNoCelular, avisarParaConfirmar, pedirPermissao, reagendarAvisos } from '../../utils/notificacoes';
 import { sincronizarAgenda } from '../../utils/agendaCelular';
+import { verificarConquistas } from '../../db/conquistas';
 import * as Notifications from 'expo-notifications';
 import { avisarMudancaDeDados } from '../../utils/recarregar';
 import { limparComprovantesOrfaos } from '../../utils/comprovante';
@@ -54,7 +55,10 @@ export default function TabsLayout() {
               : `${lidas.length} lançamentos dos bancos adicionados`,
           );
         if (lidas.length) avisarLancamentosNoCelular(db, lidas);
-        if (n > 0 || lidas.length || r?.boletos.length || daAgenda) avisarMudancaDeDados(); // atualiza início, extrato e fatura na hora
+        if (n > 0 || lidas.length || r?.boletos.length || daAgenda) avisarMudancaDeDados();
+        // conquistas novas: comemora e mostra os prêmios
+        const novas = await verificarConquistas(db).catch(() => []);
+        if (novas.length) setTimeout(() => router.push({ pathname: '/conquistas', params: { nova: novas.map((x) => x.id).join(',') } }), 1600); // atualiza início, extrato e fatura na hora
       } catch {
         // tenta de novo na próxima vez que o app voltar para a frente
       } finally {

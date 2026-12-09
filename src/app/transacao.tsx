@@ -1,5 +1,6 @@
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import * as Haptics from 'expo-haptics';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
@@ -43,19 +44,48 @@ function CelulaCategoria({ cat, ativa, indice, onPress }: { cat: Categoria; ativ
   const { c } = useTema();
   const ref = useRef<ComponentRef<typeof View>>(null);
   return (
-    <Animated.View entering={FadeInDown.delay(Math.min(indice, 16) * 22).duration(300)} style={{ width: '25%', alignItems: 'center', marginBottom: espaco.md }}>
+    <Animated.View entering={FadeInDown.delay(Math.min(indice, 16) * 22).duration(300)} style={{ width: '25%', padding: 4 }}>
       <Tocavel
         escala={0.92}
         onPress={() => ref.current?.measureInWindow((x, y, w) => onPress({ x, y, tam: w }))}
-        style={{ alignItems: 'center' }}
+        style={{ borderRadius: 22, overflow: 'hidden', borderWidth: ativa ? 2 : 1, borderColor: ativa ? cat.cor : cat.cor + '30', backgroundColor: c.card }}
       >
-        <View ref={ref} collapsable={false}>
-          {/* em tom suave na cor da categoria (no tema claro o cinza sumia); a escolhida fica cheia */}
-          <IconeCirculo icone={cat.icone} cor={cat.cor} suave={!ativa} tamanho={58} />
-        </View>
-        <Texto variante="legenda" numberOfLines={1} cor={ativa ? cat.cor : c.texto} style={{ marginTop: 6, maxWidth: 80, fontFamily: ativa ? fonte.negrito : fonte.medio }}>
-          {cat.nome}
-        </Texto>
+        {/* cartão na cor da categoria, com o ícone grande e apagado no canto */}
+        <LinearGradient colors={[cat.cor + '38', cat.cor + '08']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ alignItems: 'center', paddingTop: 12, paddingBottom: 10, paddingHorizontal: 4 }}>
+          <View pointerEvents="none" style={{ position: 'absolute', right: -12, bottom: -14, transform: [{ rotate: '-16deg' }], opacity: 0.12 }}>
+            <Icone nome={cat.icone} size={56} color={cat.cor} />
+          </View>
+          <View ref={ref} collapsable={false}>
+            <IconeCirculo icone={cat.icone} cor={cat.cor} suave={!ativa} tamanho={48} />
+          </View>
+          <Texto variante="legenda" numberOfLines={1} cor={ativa ? cat.cor : c.texto} style={{ marginTop: 6, maxWidth: '100%', fontFamily: ativa ? fonte.negrito : fonte.medio, fontSize: 12 }}>
+            {cat.nome}
+          </Texto>
+        </LinearGradient>
+      </Tocavel>
+    </Animated.View>
+  );
+}
+
+/** Atalho largo para uma das categorias mais usadas. */
+function AtalhoCategoria({ cat, indice, onPress }: { cat: Categoria; indice: number; onPress: (origem: Origem) => void }) {
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  return (
+    <Animated.View entering={FadeInDown.delay(indice * 50).duration(300)} style={{ flex: 1 }}>
+      <Tocavel
+        vibrar
+        escala={0.94}
+        onPress={() => ref.current?.measureInWindow((x, y, w) => onPress({ x, y, tam: w }))}
+        style={{ borderRadius: 18, overflow: 'hidden', backgroundColor: cat.cor }}
+      >
+        <LinearGradient colors={['rgba(255,255,255,0.22)', 'rgba(0,0,0,0.12)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 10, minHeight: 78, justifyContent: 'space-between' }}>
+          <View ref={ref} collapsable={false} style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center' }}>
+            <Icone nome={cat.icone} size={20} color="#fff" />
+          </View>
+          <Texto variante="legenda" cor="#fff" numberOfLines={1} style={{ fontFamily: fonte.negrito, marginTop: 6 }}>
+            {cat.nome}
+          </Texto>
+        </LinearGradient>
       </Tocavel>
     </Animated.View>
   );
@@ -154,6 +184,7 @@ export default function TelaTransacao() {
   const [tipo, setTipo] = useState<TipoTransacao>('despesa');
   const [valor, setValor] = useState('');
   const [categorias, setCategorias] = useState<Categoria[]>([]);
+  const [maisUsadas, setMaisUsadas] = useState<Categoria[]>([]);
   const [categoriaId, setCategoriaId] = useState<number | null>(null);
   const [contas, setContas] = useState<Conta[]>([]);
   const [contaId, setContaId] = useState<number | null>(null);
@@ -226,7 +257,15 @@ export default function TelaTransacao() {
   // recarrega ao voltar para a tela (ex.: depois de criar uma categoria ou um serviço novo)
   useFocusEffect(
     useCallback(() => {
-      listarCategorias(db, tipo).then(setCategorias);
+      listarCategorias(db, tipo).then(async (lista) => {
+        setCategorias(lista);
+        // as 4 mais usadas nos últimos 60 dias
+        const top = await db.getAllAsync<{ categoria_id: number }>(
+          "SELECT categoria_id FROM transacoes WHERE tipo = ? AND data >= date('now', '-60 day') GROUP BY categoria_id ORDER BY COUNT(*) DESC LIMIT 4",
+          [tipo],
+        );
+        setMaisUsadas(top.map((t) => lista.find((x) => x.id === t.categoria_id)).filter((x): x is Categoria => !!x));
+      });
       listarEventos(db).then(setEventos);
       if (categoriaId !== null) listarServicos(db, categoriaId).then(setServicos);
       else setServicos([]);
@@ -419,6 +458,13 @@ export default function TelaTransacao() {
             fundoCabecalho,
           ]}
         >
+          {/* brilho e ícone grande apagado no fundo do cabeçalho */}
+          <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderBottomLeftRadius: raio.lg, borderBottomRightRadius: raio.lg, overflow: 'hidden' }}>
+            <LinearGradient colors={['rgba(255,255,255,0.18)', 'rgba(255,255,255,0)', 'rgba(0,0,0,0.18)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }} />
+            <View style={{ position: 'absolute', right: -30, bottom: -40, transform: [{ rotate: '-18deg' }], opacity: 0.14 }}>
+              <Icone nome={tipo === 'despesa' ? 'cash-minus' : 'cash-plus'} size={200} color="#fff" />
+            </View>
+          </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: espaco.md }}>
             <Tocavel onPress={() => (etapa === 'valor' && !idEdicao ? setEtapa('categoria') : router.back())} hitSlop={10} style={{ padding: 4 }}>
               <Icone nome={etapa === 'valor' && !idEdicao ? 'arrow-left' : 'close'} size={26} color="#fff" />
@@ -500,18 +546,34 @@ export default function TelaTransacao() {
         {etapa === 'categoria' ? (
           /* Etapa 1: grade de categorias */
           <Animated.View key="etapa-categoria" entering={FadeIn.duration(200)} exiting={FadeOut.duration(150)} style={{ flex: 1 }}>
-            <ScrollView contentContainerStyle={{ padding: espaco.md, paddingTop: espaco.lg, paddingBottom: insets.bottom + 40 }}>
+            <ScrollView contentContainerStyle={{ padding: espaco.md - 4, paddingTop: espaco.md, paddingBottom: insets.bottom + 40 }}>
+              {/* as mais usadas, em destaque */}
+              {maisUsadas.length > 0 && (
+                <View key={`mais-${tipo}`} style={{ paddingHorizontal: 4, marginBottom: espaco.sm }}>
+                  <Texto variante="rotulo" style={{ marginBottom: 8 }}>
+                    Mais usadas
+                  </Texto>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    {maisUsadas.map((cat, i) => (
+                      <AtalhoCategoria key={cat.id} cat={cat} indice={i} onPress={(de) => escolherCategoria(cat, de)} />
+                    ))}
+                  </View>
+                  <Texto variante="rotulo" style={{ marginTop: espaco.md, marginBottom: 4 }}>
+                    Todas
+                  </Texto>
+                </View>
+              )}
               {/* key={tipo} recria a grade para a animação de entrada rodar ao trocar Despesa/Receita */}
               <View key={tipo} style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
                 {categorias.map((cat, i) => (
                   <CelulaCategoria key={cat.id} cat={cat} indice={i} ativa={cat.id === categoriaId} onPress={(de) => escolherCategoria(cat, de)} />
                 ))}
-                <Animated.View entering={FadeInDown.delay(Math.min(categorias.length, 16) * 22).duration(300)} style={{ width: '25%', alignItems: 'center' }}>
-                  <Tocavel onPress={() => router.push({ pathname: '/categoria', params: { tipo } })} style={{ alignItems: 'center' }}>
-                    <View style={{ width: 58, height: 58, borderRadius: 58 * 0.36, borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.textoSec, alignItems: 'center', justifyContent: 'center' }}>
+                <Animated.View entering={FadeInDown.delay(Math.min(categorias.length, 16) * 22).duration(300)} style={{ width: '25%', padding: 4 }}>
+                  <Tocavel onPress={() => router.push({ pathname: '/categoria', params: { tipo } })} style={{ alignItems: 'center', borderRadius: 22, borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.textoSec, paddingTop: 12, paddingBottom: 10 }}>
+                    <View style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
                       <Icone nome="plus" size={26} color={c.texto} />
                     </View>
-                    <Texto variante="legenda" style={{ marginTop: 6 }}>
+                    <Texto variante="legenda" style={{ marginTop: 6, fontSize: 12 }}>
                       Nova
                     </Texto>
                   </Tocavel>

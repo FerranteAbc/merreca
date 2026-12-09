@@ -44,6 +44,7 @@ const AJUSTES_DO_APARELHO = [
   'agendaCalendarioNome',
   'agendaEventos',
   'agendaLerCelular',
+  'testador',
 ];
 const FORMATO = 'minhas-despesas-backup'; // identificador interno do formato: não mudar, senão backups antigos deixam de abrir
 const VERSAO = 1;

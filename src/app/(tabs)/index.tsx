@@ -29,6 +29,8 @@ import { itensDaAgenda } from '../../db/agenda';
 import { obterFundo } from '../../tema/fundos';
 import { FundoGradiente } from '../../components/FundoGradiente';
 import { Avatar } from '../../components/Avatar';
+import { BordaViva } from '../../components/BordaViva';
+import { AnelNota } from '../../components/AnelNota';
 import { dataISO, deslocarMes, mesAtual } from '../../utils/formato';
 import { useFocoEDados } from '../../utils/recarregar';
 import { corDaFaixa, evolucaoComNotas, ROTULO_FAIXA, type Nota } from '../../db/evolucao';
@@ -143,19 +145,25 @@ export default function TelaInicio() {
       </View>
 
       {/* Saudação grande */}
-      <Animated.View entering={FadeInDown.delay(80).duration(320)} style={{ marginTop: coresFundo ? 110 : 56, marginBottom: espaco.lg }}>
-        <Texto variante="destaque" style={{ fontSize: 44, lineHeight: 50, letterSpacing: -1.2 }}>
-          {saudacao()},{'\n'}
-          {nome}
+      <Animated.View entering={FadeInDown.delay(80).duration(320)} style={{ marginTop: coresFundo ? 64 : 36, marginBottom: espaco.lg }}>
+        <Texto variante="rotulo" style={{ fontSize: 16 }}>
+          {saudacao()},
+        </Texto>
+        <Texto variante="destaque" numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 40, lineHeight: 46, letterSpacing: -1.2 }}>
+          {nome.split(' ')[0]} 👋
         </Texto>
       </Animated.View>
 
       {/* Cartão do saldo */}
-      <Animated.View entering={FadeInDown.delay(160).duration(320)}>
+      <Animated.View entering={FadeInDown.delay(160).duration(320)} style={{ paddingBottom: 18 }}>
+        {/* cartões "empilhados" atrás, como uma carteira */}
+        <View pointerEvents="none" style={{ position: 'absolute', left: 24, right: 24, bottom: 0, height: 60, borderRadius: raio.lg + 4, backgroundColor: c.destaque, opacity: 0.18 }} />
+        <View pointerEvents="none" style={{ position: 'absolute', left: 12, right: 12, bottom: 9, height: 60, borderRadius: raio.lg + 4, backgroundColor: c.destaque, opacity: 0.32 }} />
+        <BordaViva cores={[c.destaque, 'transparent', 'transparent', c.primaria, 'transparent', 'transparent', c.destaque]} raio={raio.lg + 4} espessura={2} fundo={c.card} style={sombraSuave(c)}>
         <Tocavel
           escala={0.98}
           onPress={() => router.push('/contas')}
-          style={{ backgroundColor: c.card, borderRadius: raio.lg + 4, padding: espaco.lg, ...sombraSuave(c) }}
+          style={{ padding: espaco.lg }}
         >
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Texto variante="rotulo">Saldo geral</Texto>
@@ -183,6 +191,26 @@ export default function TelaInicio() {
             ))}
           </View>
         </Tocavel>
+        </BordaViva>
+      </Animated.View>
+
+      {/* atalhos redondos */}
+      <Animated.View entering={FadeInDown.delay(220).duration(320)} style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: espaco.md }}>
+        {[
+          { i: 'calendar-check-outline', t: 'Agenda', r: '/agenda' },
+          { i: 'credit-card-outline', t: 'Cartões', r: '/contas' },
+          { i: 'chart-line', t: 'Evolução', r: '/evolucao' },
+          { i: 'trophy-outline', t: 'Conquistas', r: '/conquistas' },
+        ].map((a) => (
+          <Tocavel key={a.t} vibrar escala={0.92} onPress={() => router.push(a.r as never)} style={{ alignItems: 'center', gap: 6, width: '24%' }}>
+            <View style={{ width: 58, height: 58, borderRadius: 20, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: c.borda, ...sombraSuave(c) }}>
+              <Icone nome={a.i} size={26} color={c.destaque} />
+            </View>
+            <Texto variante="legenda" cor={c.texto} style={{ fontFamily: fonte.medio }}>
+              {a.t}
+            </Texto>
+          </Tocavel>
+        ))}
       </Animated.View>
 
       {/* Atalhos: a receber e retrospectiva */}
@@ -220,9 +248,7 @@ export default function TelaInicio() {
               const anterior = notas.length > 1 ? notas[notas.length - 2].nota.valor : null;
               return (
                 <>
-                  <View style={{ width: 56, height: 56, borderRadius: 28, borderWidth: 4, borderColor: cor, alignItems: 'center', justifyContent: 'center' }}>
-                    <Texto variante="subtitulo">{n.valor}</Texto>
-                  </View>
+                  <AnelNota valor={n.valor} cor={cor} trilho={c.borda} tamanho={60} />
                   <View style={{ flex: 1 }}>
                     <Texto variante="forte">Sua nota: {ROTULO_FAIXA[n.faixa]}</Texto>
                     <Texto variante="legenda" style={{ marginTop: 2 }}>

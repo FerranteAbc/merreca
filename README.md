@@ -90,6 +90,28 @@ O build é feito na nuvem da Expo (EAS Build), de graça. Não precisa de Androi
 - Permissões desnecessárias bloqueadas (microfone, armazenamento externo, sobreposição de tela)
 - Ícone e nome próprios na tela do celular
 
+## Novidades da versão 1.9
+
+- **Conquistas:** cuidar bem do dinheiro libera molduras para a foto, fundos e cores exclusivos.
+  - São 9 conquistas, entre elas: 10 lançamentos, bloqueio ligado, 30 dias com registro, mês com nota Bom/Ótimo, 3 meses sobrando e 6 meses Ótimo.
+  - A nota só conta de meses fechados, e o que foi ganho fica para sempre.
+  - Quando uma conquista é ganha, o app comemora e mostra os prêmios para usar.
+- **Molduras da foto:** Prata, Cyber, Ouro, além de Neon, Fogo e Arco-íris, que giram.
+- **Prêmios exclusivos:**
+  - fundos Esmeralda, Ouro vivo, Diamante, Cosmos e Campeão;
+  - cores Esmeralda e Rubi.
+- **Tela inicial nova:**
+  - saldo com borda de luz girando e cartões empilhados atrás;
+  - atalhos para Agenda, Cartões, Evolução e Conquistas;
+  - nota do mês num anel que enche.
+- **Extrato e Planejar:**
+  - Extrato com resumo do mês na mesma borda viva;
+  - Planejar com a Agenda em destaque;
+  - ferramentas em cartões coloridos.
+- **Nova despesa:** as 4 categorias mais usadas vêm em destaque, e a grade virou cartões na cor de cada categoria.
+- **Permissões:** tela em Ajustes com todas as permissões, o status de cada uma e um botão para ligar.
+- **Perfil:** os números de Transações, Contas e Limites abrem a tela de cada um.
+
 ## Novidades da versão 1.8.2
 
 - **Flash no leitor:** compras do cartão de benefícios Flash (inclusive por aproximação pela Carteira do Google) entram sozinhas no cartão Flash. O crédito do benefício feito pela empresa não conta como renda.

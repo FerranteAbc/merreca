@@ -16,7 +16,6 @@ import { pedirPermissao, reagendarAvisos } from '../utils/notificacoes';
 import { bancoEstaCifrado } from '../db/cifra';
 import { FUNDOS, obterFundo } from '../tema/fundos';
 import { ACENTOS, espaco, fonte, raio, useTema, type Acento, type PreferenciaTema } from '../tema';
-import { Avatar } from '../components/Avatar';
 import { FundoGradiente } from '../components/FundoGradiente';
 import { apagarFotoPerfil, escolherFotoPerfil } from '../utils/fotoPerfil';
 import { Opcao, Secao } from '../components/Opcao';
@@ -27,6 +26,10 @@ import { useModo } from '../seguranca/modo';
 import { Folha } from '../components/Folha';
 import { removerEventosDaAgenda } from '../utils/agendaCelular';
 import { encerrarSessao } from '../seguranca/sessao';
+import { useConquistas } from '../utils/useConquistas';
+import { conquistaDoPremio, type Premio } from '../db/conquistas';
+import { MOLDURAS } from '../tema/molduras';
+import { Avatar } from '../components/Avatar';
 
 export default function TelaAjustes() {
   const db = useSQLiteContext();
@@ -41,6 +44,30 @@ export default function TelaAjustes() {
   const { disfarce } = useModo();
   const [avisoRetro, setAvisoRetro] = useState(true);
   const [folha, setFolha] = useState<null | 'sair' | 'apagar'>(null);
+  const { liberado, testador, recarregar: recarregarConquistas } = useConquistas();
+  const [toquesVersao, setToquesVersao] = useState(0);
+  const { moldura, setMoldura } = useTema();
+
+  /** Item bloqueado: diz o que falta e leva às conquistas. */
+  function bloqueado(tipo: Premio['tipo'], id: string) {
+    const cq = conquistaDoPremio(tipo, id);
+    mostrarToast(cq ? `Libere com a conquista "${cq.titulo}"` : 'Bloqueado');
+    router.push('/conquistas');
+  }
+
+  /** Modo testador: 7 toques na versão liberam todos os prêmios (só neste celular). */
+  async function tocarVersao() {
+    const n = toquesVersao + 1;
+    setToquesVersao(n);
+    if (n < 7) {
+      if (n >= 4) mostrarToast(`Mais ${7 - n} toque${7 - n > 1 ? 's' : ''}...`);
+      return;
+    }
+    setToquesVersao(0);
+    await definirAjuste(db, 'testador', testador ? '0' : '1');
+    recarregarConquistas();
+    mostrarToast(testador ? 'Modo testador desligado' : 'Modo testador ligado: todos os prêmios liberados');
+  }
 
   useFocusEffect(
     useCallback(() => {
@@ -265,11 +292,13 @@ export default function TelaAjustes() {
             const a = ACENTOS[id];
             const amostra = (escuro ? a.escuro : a.claro)?.destaque ?? c.destaque;
             const cor = id === 'limao' ? '#C6F24E' : amostra;
+            const livre = liberado('acento', id);
             return (
-              <Tocavel key={id} onPress={() => setAcento(id)} style={{ alignItems: 'center', gap: 6 }} accessibilityLabel={`Cor ${a.nome}`}>
+              <Tocavel key={id} onPress={() => (livre ? setAcento(id) : bloqueado('acento', id))} style={{ alignItems: 'center', gap: 6, opacity: livre ? 1 : 0.5 }} accessibilityLabel={`Cor ${a.nome}`}>
                 <View style={{ padding: 3, borderRadius: 26, borderWidth: 2, borderColor: ativo ? c.texto : 'transparent' }}>
                   <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: cor, borderWidth: 1, borderColor: c.borda, alignItems: 'center', justifyContent: 'center' }}>
                     {ativo && <Icone nome="check" size={20} color={id === 'limao' ? '#0E1A15' : (escuro ? a.escuro : a.claro)?.sobreDestaque ?? '#fff'} />}
+                    {!livre && <Icone nome="lock" size={18} color="#fff" />}
                   </View>
                 </View>
                 <Texto variante="legenda" cor={ativo ? c.texto : c.textoSec} style={{ fontFamily: ativo ? fonte.negrito : fonte.medio }}>
@@ -287,8 +316,9 @@ export default function TelaAjustes() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
           {FUNDOS.map((f) => {
             const ativo = f.id === fundoInicio;
+            const livre = liberado('fundo', f.id);
             return (
-              <Tocavel key={f.id} onPress={() => setFundoInicio(f.id)} style={{ alignItems: 'center', gap: 6 }}>
+              <Tocavel key={f.id} onPress={() => (livre ? setFundoInicio(f.id) : bloqueado('fundo', f.id))} style={{ alignItems: 'center', gap: 6, opacity: livre ? 1 : 0.5 }}>
                 <View style={{ padding: 3, borderRadius: 22, borderWidth: 2, borderColor: ativo ? c.destaque : 'transparent' }}>
                   {f.cores ? (
                     <LinearGradient colors={f.cores as [string, string, ...string[]]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 58, height: 58, borderRadius: 18 }} />
@@ -296,9 +326,9 @@ export default function TelaAjustes() {
                     <View style={{ width: 58, height: 58, borderRadius: 18, backgroundColor: '#09090B', borderWidth: 1, borderColor: c.borda }} />
                   )}
                 </View>
-                {f.animado && (
+                {(f.animado || !livre) && (
                   <View style={{ position: 'absolute', top: 0, right: 0, backgroundColor: c.texto, borderRadius: 10, padding: 3 }}>
-                    <Icone nome="motion-play-outline" size={12} color={c.fundo} />
+                    <Icone nome={livre ? 'motion-play-outline' : 'lock'} size={12} color={c.fundo} />
                   </View>
                 )}
                 <Texto variante="legenda" cor={ativo ? c.texto : c.textoSec} style={{ fontFamily: ativo ? fonte.negrito : fonte.medio }}>
@@ -309,11 +339,46 @@ export default function TelaAjustes() {
           })}
         </ScrollView>
       </View>
+      <View style={{ backgroundColor: c.card, borderRadius: raio.lg, padding: espaco.md, marginBottom: 10 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: espaco.sm }}>
+          <Texto variante="forte">Moldura da foto</Texto>
+          <Tocavel onPress={() => router.push('/conquistas')} hitSlop={8}>
+            <Texto variante="legenda" cor={c.primaria} style={{ fontFamily: fonte.negrito }}>
+              Conquistas
+            </Texto>
+          </Tocavel>
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14 }}>
+          {MOLDURAS.map((m) => {
+            const ativo = m.id === moldura;
+            const livre = liberado('moldura', m.id);
+            return (
+              <Tocavel key={m.id} onPress={() => (livre ? setMoldura(m.id) : bloqueado('moldura', m.id))} style={{ alignItems: 'center', gap: 6, opacity: livre ? 1 : 0.45 }} accessibilityLabel={`Moldura ${m.nome}`}>
+                <View style={{ padding: 2, borderRadius: 40, borderWidth: 2, borderColor: ativo ? c.destaque : 'transparent' }}>
+                  <Avatar tamanho={50} moldura={m.id} />
+                  {!livre && (
+                    <View style={{ position: 'absolute', top: 0, right: 0, backgroundColor: c.texto, borderRadius: 10, padding: 3 }}>
+                      <Icone nome="lock" size={12} color={c.fundo} />
+                    </View>
+                  )}
+                </View>
+                <Texto variante="legenda" cor={ativo ? c.texto : c.textoSec} style={{ fontFamily: ativo ? fonte.negrito : fonte.medio }}>
+                  {m.nome}
+                </Texto>
+              </Tocavel>
+            );
+          })}
+        </ScrollView>
+      </View>
+      <Opcao icone="trophy-outline" texto="Conquistas" detalhe="Molduras, fundos e cores que você ganha cuidando do dinheiro" onPress={() => router.push('/conquistas')} />
       <Opcao
         icone={ocultarValores ? 'eye-off-outline' : 'eye-outline'}
         texto="Ocultar valores"
         direita={<Switch value={ocultarValores} onValueChange={setOcultarValores} trackColor={{ true: c.primaria, false: c.borda }} thumbColor="#fff" />}
       />
+
+      <Secao titulo="Permissões" />
+      <Opcao icone="shield-check-outline" texto="Permissões do app" detalhe="Notificações, leitura dos bancos, bateria, agenda e fotos" onPress={() => router.push('/permissoes')} />
 
       <Secao titulo="Lembretes" />
       <Opcao
@@ -413,9 +478,12 @@ export default function TelaAjustes() {
         </Texto>
       </Tocavel>
 
-      <Texto variante="legenda" style={{ textAlign: 'center', marginTop: espaco.sm }}>
-        Merreca · v{Constants.expoConfig?.version ?? ''}
-      </Texto>
+      <Tocavel onPress={tocarVersao} style={{ alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 16 }}>
+        <Texto variante="legenda" style={{ textAlign: 'center' }}>
+          Merreca · v{Constants.expoConfig?.version ?? ''}
+          {testador ? ' · testador' : ''}
+        </Texto>
+      </Tocavel>
 
       <Folha
         visivel={folha === 'sair'}

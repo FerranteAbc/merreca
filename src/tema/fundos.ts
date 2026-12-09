@@ -25,6 +25,12 @@ export const FUNDOS: Fundo[] = [
   { id: 'fogo-gelo', nome: 'Fogo e gelo', cores: ['#FF512F', '#DD2476', '#1FA2FF'] },
   { id: 'meia-noite', nome: 'Meia-noite', cores: ['#4B6CB7', '#182848', '#000000'] },
   { id: 'tropical', nome: 'Tropical', cores: ['#F7971E', '#FFD200', '#11998E'] },
+  // exclusivos: liberados por conquistas (src/db/conquistas.ts)
+  { id: 'esmeralda', nome: 'Esmeralda', cores: ['#6EE7B7', '#059669', '#022C22'] },
+  { id: 'ouro-vivo', nome: 'Ouro vivo', cores: ['#FFF1A8', '#F5C542', '#B7791F', '#3D2A00'], animado: true },
+  { id: 'diamante', nome: 'Diamante', cores: ['#FFFFFF', '#BAE6FD', '#A5B4FC', '#E0E7FF'], animado: true },
+  { id: 'cosmos-vivo', nome: 'Cosmos', cores: ['#0F0C29', '#7B2FF7', '#F107A3', '#00F0FF'], animado: true },
+  { id: 'campeao', nome: 'Campeão', cores: ['#FFD700', '#FF3B30', '#7B2FF7', '#000000'], animado: true },
 ];
 
 export function obterFundo(id: string): Fundo | undefined {

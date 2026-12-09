@@ -1,14 +1,16 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import { BordaViva } from '../../components/BordaViva';
 import { Texto } from '../../components/Texto';
 import { Tocavel } from '../../components/Tocavel';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Caixinhas } from '../../components/planejar/Caixinhas';
 import { Fixos } from '../../components/planejar/Fixos';
 import { Limites } from '../../components/planejar/Limites';
-import { CabecalhoTela, ESPACO_MENU, IconeCirculo, Segmentado } from '../../components/ui';
+import { CabecalhoTela, ESPACO_MENU, Icone, IconeCirculo, Segmentado } from '../../components/ui';
 import { espaco, raio, useTema } from '../../tema';
 
 type Secao = 'limites' | 'caixinhas' | 'fixos';
@@ -41,24 +43,44 @@ export default function TelaPlanejar() {
       <CabecalhoTela titulo="Planejar" topo={insets.top} />
 
       {/* Ferramentas: cada uma abre uma tela própria */}
+      {/* destaque: a primeira ferramenta (Agenda), larga e com borda viva */}
+      {FERRAMENTAS.slice(0, 1).map((f) => (
+        <Animated.View key={f.rota} entering={FadeInDown.duration(300)} style={{ marginBottom: espaco.sm }}>
+          <BordaViva cores={[f.cor, 'transparent', 'transparent', c.destaque, 'transparent', 'transparent', f.cor]} raio={raio.lg + 2} fundo={c.card}>
+            <Tocavel vibrar escala={0.97} onPress={() => router.push(f.rota as never)}>
+              <LinearGradient colors={[f.cor + '40', f.cor + '08']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: espaco.md, flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 92 }}>
+                <View pointerEvents="none" style={{ position: 'absolute', right: -10, bottom: -26, transform: [{ rotate: '-14deg' }], opacity: 0.14 }}>
+                  <Icone nome={f.icone} size={120} color={f.cor} />
+                </View>
+                <IconeCirculo icone={f.icone} cor={f.cor} tamanho={50} />
+                <View style={{ flex: 1 }}>
+                  <Texto variante="subtitulo">{f.titulo}</Texto>
+                  <Texto variante="legenda">{f.texto}</Texto>
+                </View>
+                <Icone nome="arrow-top-right" size={20} color={c.textoSec} />
+              </LinearGradient>
+            </Tocavel>
+          </BordaViva>
+        </Animated.View>
+      ))}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.sm }}>
-        {FERRAMENTAS.map((f, i) => (
-          <Animated.View key={f.rota} entering={FadeInDown.delay(i * 45).duration(300)} style={{ width: '31.5%', flexGrow: 1 }}>
-            <Tocavel
-              vibrar
-              escala={0.95}
-              onPress={() => router.push(f.rota as never)}
-              style={{ backgroundColor: c.card, borderRadius: raio.lg, padding: 12, minHeight: 104, justifyContent: 'space-between' }}
-            >
-              <IconeCirculo icone={f.icone} cor={f.cor} suave tamanho={38} />
-              <View style={{ marginTop: 10 }}>
-                <Texto variante="forte" numberOfLines={1} adjustsFontSizeToFit>
-                  {f.titulo}
-                </Texto>
-                <Texto variante="legenda" numberOfLines={1}>
-                  {f.texto}
-                </Texto>
-              </View>
+        {FERRAMENTAS.slice(1).map((f, i) => (
+          <Animated.View key={f.rota} entering={FadeInDown.delay(60 + i * 45).duration(300)} style={{ width: '31.5%', flexGrow: 1 }}>
+            <Tocavel vibrar escala={0.95} onPress={() => router.push(f.rota as never)} style={{ borderRadius: raio.lg, overflow: 'hidden', backgroundColor: c.card, borderWidth: 1, borderColor: f.cor + '40' }}>
+              <LinearGradient colors={[f.cor + '33', f.cor + '06']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 12, minHeight: 108, justifyContent: 'space-between' }}>
+                <View pointerEvents="none" style={{ position: 'absolute', right: -14, bottom: -16, transform: [{ rotate: '-14deg' }], opacity: 0.13 }}>
+                  <Icone nome={f.icone} size={72} color={f.cor} />
+                </View>
+                <IconeCirculo icone={f.icone} cor={f.cor} tamanho={38} />
+                <View style={{ marginTop: 10 }}>
+                  <Texto variante="forte" numberOfLines={1} adjustsFontSizeToFit>
+                    {f.titulo}
+                  </Texto>
+                  <Texto variante="legenda" numberOfLines={1}>
+                    {f.texto}
+                  </Texto>
+                </View>
+              </LinearGradient>
             </Tocavel>
           </Animated.View>
         ))}
