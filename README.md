@@ -90,6 +90,10 @@ O build é feito na nuvem da Expo (EAS Build), de graça. Não precisa de Androi
 - Permissões desnecessárias bloqueadas (microfone, armazenamento externo, sobreposição de tela)
 - Ícone e nome próprios na tela do celular
 
+## Novidades da versão 1.8.2
+
+- **Flash no leitor:** compras do cartão de benefícios Flash (inclusive por aproximação pela Carteira do Google) entram sozinhas no cartão Flash. O crédito do benefício feito pela empresa não conta como renda.
+
 ## Novidades da versão 1.8.1
 
 - **Contas com a cor de cada banco:** cada conta e cartão ganhou fundo na própria cor (roxo clarinho no Nubank, vermelho no Santander...), o ícone grande e apagado no canto e a barra de limite na mesma cor.

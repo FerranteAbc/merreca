@@ -41,6 +41,8 @@ export function pendentesNativas(): NotificacaoBanco[] {
 
 /** Carteiras digitais: a compra é sempre no cartão, e o banco vem escrito no texto (ou não vem). */
 const CARTEIRAS = ['Samsung Wallet', 'Google Wallet'];
+/** Cartões de benefício: só as compras entram. */
+const BENEFICIOS = ['Flash'];
 
 /** Gastos que se repetem no mesmo dia com o mesmo valor (ida e volta): nunca contam como repetidos. */
 export function ehGastoRepetivel(nomeCategoria: string, nomeServico: string | null, texto: string) {
@@ -93,7 +95,9 @@ export async function montarSugestoes(db: SQLiteDatabase, fila: NotificacaoBanco
 
   for (const n of fila) {
     const lida = lerNotificacaoBanco(n.titulo, n.texto);
-    if (!lida || !contas.length) {
+    // cartão de benefício: crédito do RH não é renda (o saldo do Flash funciona como limite)
+    const beneficioEntrando = !!lida && BENEFICIOS.includes(n.banco) && lida.tipo === 'renda';
+    if (!lida || !contas.length || beneficioEntrando) {
       ignoradas.push(n.id);
       continue;
     }

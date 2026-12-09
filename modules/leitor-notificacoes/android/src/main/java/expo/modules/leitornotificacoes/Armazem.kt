@@ -36,6 +36,8 @@ object Armazem {
     "com.mercadopago.wallet" to "Mercado Pago",
     "br.com.uol.ps.myaccount" to "PagBank",
     "br.com.neon" to "Neon",
+    // cartão de benefícios (VR/VA/mobilidade): compras por aproximação, inclusive pela Carteira do Google
+    "br.com.flashapp" to "Flash",
   )
 
   private fun prefs(ctx: Context) = ctx.getSharedPreferences(ARQUIVO, Context.MODE_PRIVATE)
