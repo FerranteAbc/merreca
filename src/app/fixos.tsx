@@ -14,4 +14,4 @@ function TelaFixos() {
   );
 }
 
-export default comTransicao(TelaFixos);
+export default comTransicao(TelaFixos, { cabecalho: true });

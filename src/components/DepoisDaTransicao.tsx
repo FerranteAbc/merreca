@@ -24,7 +24,7 @@ export function useTransicaoTerminou(atrasoMax = 450) {
   return pronto;
 }
 
-function Esqueleto() {
+function Esqueleto({ cabecalho }: { cabecalho: boolean }) {
   const { c } = useTema();
   const insets = useSafeAreaInsets();
   const brilho = useSharedValue(0.5);
@@ -34,10 +34,14 @@ function Esqueleto() {
   }, [brilho]);
   const estilo = useAnimatedStyle(() => ({ opacity: brilho.get() }));
   return (
-    <View style={{ flex: 1, backgroundColor: c.fundo, padding: espaco.md, paddingTop: insets.top + espaco.sm }}>
+    <View style={{ flex: 1, backgroundColor: c.fundo, padding: espaco.md, paddingTop: cabecalho ? espaco.md : insets.top + espaco.sm }}>
       <Animated.View style={[{ gap: espaco.sm }, estilo]}>
-        <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.card }} />
-        <View style={{ width: '55%', height: 30, borderRadius: 10, backgroundColor: c.card, marginTop: espaco.md }} />
+        {!cabecalho && (
+          <>
+            <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.card }} />
+            <View style={{ width: '55%', height: 30, borderRadius: 10, backgroundColor: c.card, marginTop: espaco.md }} />
+          </>
+        )}
         <View style={{ height: 130, borderRadius: raio.lg, backgroundColor: c.card, marginTop: espaco.sm }} />
         <View style={{ height: 72, borderRadius: raio.lg, backgroundColor: c.card }} />
         <View style={{ height: 72, borderRadius: raio.lg, backgroundColor: c.card }} />
@@ -48,10 +52,11 @@ function Esqueleto() {
 }
 
 /** Envolve a tela: esqueleto durante o deslize, conteúdo real logo depois (com um fade curto). */
-export function comTransicao<P extends object>(Tela: ComponentType<P>) {
+/** `cabecalho`: a tela usa o cabeçalho da pilha (o esqueleto não deixa o espaço da barra de status). */
+export function comTransicao<P extends object>(Tela: ComponentType<P>, { cabecalho = false } = {}) {
   function ComTransicao(props: P) {
     const pronto = useTransicaoTerminou();
-    if (!pronto) return <Esqueleto />;
+    if (!pronto) return <Esqueleto cabecalho={cabecalho} />;
     return (
       <Animated.View entering={FadeIn.duration(160)} style={{ flex: 1 }}>
         <Tela {...props} />

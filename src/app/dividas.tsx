@@ -239,4 +239,4 @@ function TelaDividas() {
   );
 }
 
-export default comTransicao(TelaDividas);
+export default comTransicao(TelaDividas, { cabecalho: true });

@@ -164,4 +164,4 @@ function BarraLimite({ valor, maximo, cor }: { valor: number; maximo: number; co
   );
 }
 
-export default comTransicao(TelaContas);
+export default comTransicao(TelaContas, { cabecalho: true });

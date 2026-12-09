@@ -14,4 +14,4 @@ function TelaCaixinhas() {
   );
 }
 
-export default comTransicao(TelaCaixinhas);
+export default comTransicao(TelaCaixinhas, { cabecalho: true });

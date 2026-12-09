@@ -14,4 +14,4 @@ function TelaLimites() {
   );
 }
 
-export default comTransicao(TelaLimites);
+export default comTransicao(TelaLimites, { cabecalho: true });

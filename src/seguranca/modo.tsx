@@ -6,7 +6,7 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState, type
 export const NOME_BANCO_DISFARCE = 'disfarce.db';
 
 /** Ajustes copiados do banco real para o disfarce ficar com a mesma cara (nome, cores, foto). */
-export const AJUSTES_COPIADOS = ['nome', 'acento', 'fundoInicio', 'tema', 'fotoPerfil', 'bloquearPrints'];
+export const AJUSTES_COPIADOS = ['nome', 'acento', 'fundoInicio', 'tema', 'fotoPerfil', 'bloquearPrints', 'moldura', 'tratamento'];
 
 type Modo = {
   disfarce: boolean;

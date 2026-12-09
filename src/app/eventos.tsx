@@ -94,4 +94,4 @@ function TelaEventos() {
   );
 }
 
-export default comTransicao(TelaEventos);
+export default comTransicao(TelaEventos, { cabecalho: true });

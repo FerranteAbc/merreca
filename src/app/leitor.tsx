@@ -196,4 +196,4 @@ function TelaLeitor() {
   );
 }
 
-export default comTransicao(TelaLeitor);
+export default comTransicao(TelaLeitor, { cabecalho: true });

@@ -130,6 +130,8 @@ export function Bloqueio() {
       } else if (r === 'disfarce') {
         await zerarTrava();
         await registrarAcesso('ok', 'disfarce');
+        // a sessão "saída" termina aqui também (senão a tela de entrar ficaria por cima)
+        await abrirSessao(db).catch(() => {});
         if (disfarce) {
           setTravado(false);
           setPin('');

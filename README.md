@@ -90,6 +90,13 @@ O build é feito na nuvem da Expo (EAS Build), de graça. Não precisa de Androi
 - Permissões desnecessárias bloqueadas (microfone, armazenamento externo, sobreposição de tela)
 - Ícone e nome próprios na tela do celular
 
+## Novidades da versão 1.10.2
+
+- **Revisão:**
+  - depois de "Sair", digitar o PIN de disfarce agora entra normalmente (antes a tela de entrar ficava por cima);
+  - o modo disfarce copia também a moldura e o jeito de te chamar, para parecer igual ao app real;
+  - o esqueleto das telas com cabeçalho não pula mais ao carregar.
+
 ## Novidades da versão 1.10.1
 
 - **Transições mais lisas:**

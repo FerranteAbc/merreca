@@ -251,4 +251,4 @@ function TelaSeguranca() {
   );
 }
 
-export default comTransicao(TelaSeguranca);
+export default comTransicao(TelaSeguranca, { cabecalho: true });

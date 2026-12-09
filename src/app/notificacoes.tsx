@@ -91,4 +91,4 @@ function TelaNotificacoes() {
   );
 }
 
-export default comTransicao(TelaNotificacoes);
+export default comTransicao(TelaNotificacoes, { cabecalho: true });
