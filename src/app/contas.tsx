@@ -1,13 +1,14 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeInDown, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Texto } from '../components/Texto';
 import { Tocavel } from '../components/Tocavel';
 import { ValorAnimado } from '../components/ValorAnimado';
-import { BarraProgresso, Icone, IconeCirculo, TituloSecao } from '../components/ui';
+import { hex6, Icone, IconeCirculo, TituloSecao } from '../components/ui';
+import type { ReactNode } from 'react';
 import { listarContas, type Conta } from '../db/banco';
 import { faturasDoCartao } from '../db/extras';
 import { espaco, raio, sombraSuave, useDinheiro, useTema } from '../tema';
@@ -73,16 +74,20 @@ export default function TelaContas() {
           <Tocavel
             escala={0.98}
             onPress={() => router.push({ pathname: '/conta', params: { id: String(x.id) } })}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: espaco.md, backgroundColor: c.card, padding: espaco.md, borderRadius: raio.md + 4, marginBottom: espaco.sm, opacity: x.ativa ? 1 : 0.5, ...sombraSuave(c) }}
+            style={{ borderRadius: raio.md + 4, marginBottom: espaco.sm, opacity: x.ativa ? 1 : 0.5, ...sombraSuave(c) }}
           >
-            <IconeCirculo icone={x.icone} cor={x.cor} tamanho={46} suave />
-            <View style={{ flex: 1 }}>
-              <Texto variante="forte">{x.nome}</Texto>
-              {!x.ativa && <Texto variante="legenda">arquivada</Texto>}
-            </View>
-            <Texto variante="subtitulo" cor={x.saldo_centavos < 0 ? c.despesa : c.texto}>
-              {dinheiro(x.saldo_centavos)}
-            </Texto>
+            <FundoDaConta cor={x.cor} icone={x.icone}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: espaco.md }}>
+                <IconeCirculo icone={x.icone} cor={x.cor} tamanho={46} />
+                <View style={{ flex: 1 }}>
+                  <Texto variante="forte">{x.nome}</Texto>
+                  <Texto variante="legenda">{x.ativa ? 'Saldo' : 'arquivada'}</Texto>
+                </View>
+                <Texto variante="subtitulo" cor={x.saldo_centavos < 0 ? c.despesa : c.texto}>
+                  {dinheiro(x.saldo_centavos)}
+                </Texto>
+              </View>
+            </FundoDaConta>
           </Tocavel>
         </Animated.View>
       ))}
@@ -97,10 +102,11 @@ export default function TelaContas() {
             <Tocavel
               escala={0.98}
               onPress={() => router.push({ pathname: '/cartao', params: { id: String(x.id) } })}
-              style={{ backgroundColor: c.card, padding: espaco.md, borderRadius: raio.md + 4, marginBottom: espaco.sm, opacity: x.ativa ? 1 : 0.5, ...sombraSuave(c) }}
+              style={{ borderRadius: raio.md + 4, marginBottom: espaco.sm, opacity: x.ativa ? 1 : 0.5, ...sombraSuave(c) }}
             >
+              <FundoDaConta cor={x.cor} icone={x.icone}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: espaco.md }}>
-                <IconeCirculo icone={x.icone} cor={x.cor} tamanho={46} suave />
+                <IconeCirculo icone={x.icone} cor={x.cor} tamanho={46} />
                 <View style={{ flex: 1 }}>
                   <Texto variante="forte">{x.nome}</Texto>
                   <Texto variante="legenda" style={{ marginTop: 2 }}>
@@ -110,16 +116,49 @@ export default function TelaContas() {
                 <Texto variante="subtitulo">{dinheiro(info?.faturaAtual ?? 0)}</Texto>
               </View>
               <View style={{ marginTop: 12 }}>
-                <BarraProgresso valor={usado} maximo={x.limite_centavos} cor={x.cor} altura={6} />
+                <BarraLimite valor={usado} maximo={x.limite_centavos} cor={x.cor} />
                 <Texto variante="legenda" style={{ marginTop: 6 }}>
                   Disponível {dinheiro(x.limite_centavos - usado)} de {dinheiro(x.limite_centavos)}
                 </Texto>
               </View>
+              </FundoDaConta>
             </Tocavel>
           </Animated.View>
         );
       })}
       {botaoNovo('Novo cartão de crédito', 'cartao')}
     </ScrollView>
+  );
+}
+
+/** Fundo do cartão na cor da conta (roxo clarinho no Nubank, laranja no Itaú...), com o ícone grande e apagado no canto. */
+function FundoDaConta({ cor, icone, children }: { cor: string; icone: string; children: ReactNode }) {
+  const { c, escuro } = useTema();
+  const h = hex6(cor);
+  return (
+    <View style={{ borderRadius: raio.md + 4, overflow: 'hidden', backgroundColor: c.card, borderWidth: 1, borderColor: h + (escuro ? '55' : '33') }}>
+      <LinearGradient colors={[h + (escuro ? '4D' : '2E'), h + (escuro ? '1A' : '0D')]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: espaco.md }}>
+        <View pointerEvents="none" style={{ position: 'absolute', right: -18, bottom: -22, transform: [{ rotate: '-18deg' }], opacity: escuro ? 0.16 : 0.1 }}>
+          <Icone nome={icone} size={120} color={h} />
+        </View>
+        {children}
+      </LinearGradient>
+    </View>
+  );
+}
+
+/** Barra de limite usado, com o trilho na própria cor do cartão. */
+function BarraLimite({ valor, maximo, cor }: { valor: number; maximo: number; cor: string }) {
+  const h = hex6(cor);
+  const pct = maximo > 0 ? Math.min(Math.max(valor, 0) / maximo, 1) : 0;
+  const largura = useSharedValue(0);
+  useEffect(() => {
+    largura.set(withTiming(pct, { duration: 800 }));
+  }, [pct, largura]);
+  const estilo = useAnimatedStyle(() => ({ width: `${largura.get() * 100}%` }));
+  return (
+    <View style={{ height: 6, backgroundColor: h + '30', borderRadius: 6, overflow: 'hidden' }}>
+      <Animated.View style={[{ height: 6, borderRadius: 6, backgroundColor: h }, estilo]} />
+    </View>
   );
 }

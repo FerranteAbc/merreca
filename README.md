@@ -90,6 +90,10 @@ O build é feito na nuvem da Expo (EAS Build), de graça. Não precisa de Androi
 - Permissões desnecessárias bloqueadas (microfone, armazenamento externo, sobreposição de tela)
 - Ícone e nome próprios na tela do celular
 
+## Novidades da versão 1.8.1
+
+- **Contas com a cor de cada banco:** cada conta e cartão ganhou fundo na própria cor (roxo clarinho no Nubank, vermelho no Santander...), o ícone grande e apagado no canto e a barra de limite na mesma cor.
+
 ## Novidades da versão 1.8
 
 - **Agenda:** um calendário com tudo que vence no mês, colorido por tipo: boletos, faturas, gastos fixos, lembretes e viagens.
