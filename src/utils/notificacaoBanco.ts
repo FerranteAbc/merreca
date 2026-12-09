@@ -7,7 +7,21 @@ export type CompraLida = {
   valorCentavos: number;
   estabelecimento: string; // como veio na notificação, limpo
   credito: boolean; // compra no cartão de crédito
+  /** Não lança sozinho: espera você conferir (boleto que chegou, valor muito alto). */
+  confirmar?: boolean;
 };
+
+/** Acima disso nada é lançado sem você conferir: um aviso mal lido não vira um gasto absurdo. */
+export const LIMITE_AUTOMATICO_CENTAVOS = 500_000; // R$ 5.000
+
+// cotação, cripto e investimento: têm "R$" mas não são dinheiro entrando ou saindo
+const MERCADO =
+  /\b(?:caiu|subiu|valorizou|desvalorizou|disparou|despencou)\s+[\d,.]+\s*%|esta valendo|cotacao|cripto|bitcoin|\bbtc\b|\beth\b|\bacoes\b|\bfii\b|patrimonio|carteira de investimento|meta de|saldo (?:atual|disponivel|em conta) e|seu saldo/;
+// precisa de pelo menos um sinal de que dinheiro se mexeu
+const MOVIMENTO =
+  /compra|pagamento|pago|paga\b|pagou|pix|transfer|\bted\b|\bdoc\b|debit|aprovad|saque|sacou|recebeu|recebid|deposit|caiu na sua conta|gasto|assinatura|cobranca|parcela|enviou|enviad/;
+// boleto que chegou para pagar (DDA): vira um lançamento para você confirmar quando pagar
+const BOLETO_NOVO = /novo boleto|boleto (?:novo|disponivel|chegou|registrado|para pagar|a pagar)|\bdda\b/;
 
 // avisos que têm "R$" mas não são uma compra ou entrada de dinheiro
 const IGNORAR =
@@ -30,6 +44,8 @@ function limparNome(n: string) {
 export function lerNotificacaoBanco(titulo: string, texto: string): CompraLida | null {
   const completo = `${titulo}. ${texto}`.replace(/\s+/g, ' ');
   const n = normalizar(completo);
+  if (MERCADO.test(n)) return null;
+  if (BOLETO_NOVO.test(n) && !/\bpago\b|pagamento (?:realizado|efetuado|confirmado)/.test(n)) return lerBoletoNovo(titulo, texto, completo);
   if (IGNORAR.test(n)) return null;
 
   const mValor = completo.match(/R\$\s?(\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2})/);
@@ -37,18 +53,35 @@ export function lerNotificacaoBanco(titulo: string, texto: string): CompraLida |
   const valorCentavos = Math.round(Number(mValor[1].replace(/\./g, '').replace(',', '.')) * 100);
   if (!(valorCentavos > 0)) return null;
 
+  const credito = (/\b(?:credito|cartao|visa|mastercard|master|elo|amex|hipercard)\b|\*{4}/.test(n) || /•{2,}/.test(completo)) && !/\bdebito\b/.test(n);
+  // sem verbo de compra/pagamento e sem cartão citado: é propaganda ou aviso, não um gasto
+  if (!MOVIMENTO.test(n) && !credito) return null;
+
   const tipo = ENTRADA.test(n) && !SAIDA.test(n) ? 'renda' : 'despesa';
 
   // estabelecimento: o que vem depois do valor, após "em/no/na/at/de"
   const depois = completo.slice((mValor.index ?? 0) + mValor[0].length);
   const mLocal =
-    depois.match(/\b(?:aprovada|aprovado)?\s*(?:em|no|na|at|para|de)\s+(.+?)(?=\s+(?:para o cart|no cart|com final|final \d|foi |às |as \d|em \d{2}\/)|[.\n]|$)/i) ??
+    depois.match(/\b(?:aprovada|aprovado)?\s*(?:em|no|na|at|para|de)\s+(?!R\$)(.+?)(?=\s+(?:para o cart|no cart|com final|final \d|foi |às |as \d|em \d{2}\/)|[.\n]|$)/i) ??
     completo.match(/\b(?:em|no|na|at)\s+(.+?)(?=\s+(?:no valor|de R\$)|[.\n]|$)/i);
   let estabelecimento = mLocal ? limparNome(mLocal[1]) : '';
   // não usa palavras genéricas como nome
   if (/^(sua conta|seu cartao|seu cartão|cartao|cartão|credito|crédito|debito|débito|pix)$/i.test(estabelecimento)) estabelecimento = '';
   if (!estabelecimento && titulo && !/compra|pagamento|pix|transfer/i.test(titulo)) estabelecimento = limparNome(titulo);
 
-  const credito = (/\b(?:credito|cartao|visa|mastercard|master|elo|amex|hipercard)\b|\*{4}/.test(n) || /•{2,}/.test(completo)) && !/\bdebito\b/.test(n);
-  return { tipo, valorCentavos, estabelecimento, credito };
+  // nome do próprio cartão não é loja ("Nubank Mastercard Gold")
+  if (/^(?:nubank|nu|inter|itau|bradesco|santander|c6|caixa|picpay|mercado pago)?\s*(?:visa|mastercard|master|elo|amex)\b/i.test(estabelecimento)) estabelecimento = '';
+  return { tipo, valorCentavos, estabelecimento, credito, confirmar: valorCentavos > LIMITE_AUTOMATICO_CENTAVOS || undefined };
+}
+
+/** "Você tem um novo boleto" / "MIDWAY - R$ 60,00": quem cobra vem antes do valor. */
+function lerBoletoNovo(titulo: string, texto: string, completo: string): CompraLida | null {
+  const mValor = completo.match(/R\$\s?(\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2})/);
+  if (!mValor) return null;
+  const valorCentavos = Math.round(Number(mValor[1].replace(/\./g, '').replace(',', '.')) * 100);
+  if (!(valorCentavos > 0)) return null;
+  const antes = texto.match(/^\s*(.+?)\s*[-–:]\s*R\$/);
+  const depois = completo.match(/boleto\s+(?:de|do|da)\s+(?!R\$)(.+?)(?=\s+(?:no valor|de R\$|vence|com vencimento)|[.\n]|$)/i);
+  const quem = limparNome((antes?.[1] ?? depois?.[1] ?? '').replace(/^(?:voce tem um novo boleto|novo boleto)\s*/i, ''));
+  return { tipo: 'despesa', valorCentavos, estabelecimento: quem ? `Boleto ${quem}` : 'Boleto', credito: false, confirmar: true };
 }

@@ -145,7 +145,7 @@ export default function TelaLeitor() {
                       </Texto>
                       <Texto variante="legenda">
                         {s.notificacao.banco} · {formatarData(s.data)}
-                        {s.duplicada ? ' · parece já lançada' : ''}
+                        {s.duplicada ? ' · parece já lançada' : s.confirmar ? (s.comentario.startsWith('Boleto') ? ' · lance quando pagar' : ' · valor alto, confira') : ''}
                       </Texto>
                     </View>
                     <Texto variante="forte" cor={s.tipo === 'renda' ? c.renda : c.texto}>
@@ -179,6 +179,8 @@ export default function TelaLeitor() {
           { i: 'filter-outline', t: 'Só guarda avisos com valor em R$. Notificações de outros apps (WhatsApp, e-mail...) são descartadas na hora, sem serem salvas.' },
           { i: 'cellphone-lock', t: 'Tudo fica no celular. Depois de lançada, a notificação é apagada da fila.' },
           { i: 'content-duplicate', t: 'Se você já lançou o mesmo valor no mesmo dia, ela fica aqui para revisar em vez de duplicar.' },
+          { i: 'barcode', t: 'Boleto novo e valor acima de R$ 5.000 também esperam aqui: só entram quando você tocar em Lançar.' },
+          { i: 'chart-line-variant', t: 'Cotação, cripto, investimento, saldo e propaganda são ignorados.' },
         ].map((x, i) => (
           <View key={x.i} style={{ flexDirection: 'row', gap: 10, marginTop: i ? espaco.md : 0 }}>
             <Icone nome={x.i} size={20} color={c.textoSec} />

@@ -5,7 +5,7 @@ import { LeitorNotificacoes, type NotificacaoBanco } from '../../modules/leitor-
 import { dataISO } from '../utils/formato';
 import { interpretar, normalizar } from '../utils/interpretar';
 import { lerNotificacaoBanco } from '../utils/notificacaoBanco';
-import { definirAjuste, listarContas, listarTodasCategorias, listarTodosServicos, obterAjustes, type Conta } from './banco';
+import { definirAjuste, excluirTransacao, listarContas, listarTodasCategorias, listarTodosServicos, obterAjustes, type Conta } from './banco';
 import { registrarLancamento } from './extras';
 
 export type Sugestao = {
@@ -18,6 +18,8 @@ export type Sugestao = {
   data: string;
   comentario: string;
   duplicada: boolean;
+  /** boleto que chegou ou valor alto: só entra quando você tocar em Lançar */
+  confirmar: boolean;
 };
 
 export type Importado = { tid: number; banco: string; descricao: string; valor: number; tipo: 'despesa' | 'renda'; quando: number; conta?: string };
@@ -132,6 +134,7 @@ export async function montarSugestoes(db: SQLiteDatabase, fila: NotificacaoBanco
       data,
       comentario: lida.estabelecimento,
       duplicada,
+      confirmar: !!lida.confirmar,
     });
   }
   return { sugestoes, ignoradas };
@@ -178,6 +181,7 @@ export async function lancarAutomatico(db: SQLiteDatabase) {
  */
 export async function importarPendentes(db: SQLiteDatabase): Promise<Importado[]> {
   if (!LeitorNotificacoes) return [];
+  await desfazerAlertasDeCotacao(db);
   const fila = pendentesNativas();
   if (!fila.length) return [];
   const { sugestoes, ignoradas } = await montarSugestoes(db, fila);
@@ -186,7 +190,7 @@ export async function importarPendentes(db: SQLiteDatabase): Promise<Importado[]
   const feitos: Importado[] = [];
   const lancadas: string[] = [];
   for (const s of sugestoes) {
-    if (s.duplicada) continue;
+    if (s.duplicada || s.confirmar) continue;
     const tid = await registrarSugestao(db, s);
     const registro = (await listarImportados(db))[0];
     feitos.push(registro?.tid === tid ? registro : { tid, banco: s.notificacao.banco, descricao: s.comentario || 'Compra', valor: s.valorCentavos, tipo: s.tipo, quando: Date.now() });
@@ -194,4 +198,21 @@ export async function importarPendentes(db: SQLiteDatabase): Promise<Importado[]
   }
   if (lancadas.length) LeitorNotificacoes.remover(lancadas);
   return feitos;
+}
+
+/**
+ * Até a 1.7.1 um alerta de cotação ("ARB caiu 6,1% em 24h ⬇️ / Agora está valendo R$ 0,57")
+ * virava compra com a loja "24h". Desfaz esses lançamentos uma única vez.
+ */
+export async function desfazerAlertasDeCotacao(db: SQLiteDatabase) {
+  if ((await obterAjustes(db)).limpouCotacao === '1') return 0;
+  const lista = await listarImportados(db);
+  const errados = lista.filter((i) => /^\d{1,2}h\b/i.test(i.descricao.trim()));
+  for (const i of errados) {
+    const t = await db.getFirstAsync<{ id: number }>('SELECT id FROM transacoes WHERE id = ? AND valor_centavos = ?', [i.tid, i.valor]);
+    if (t) await excluirTransacao(db, t.id);
+  }
+  if (errados.length) await definirAjuste(db, 'importadosBanco', JSON.stringify(lista.filter((i) => !errados.includes(i))));
+  await definirAjuste(db, 'limpouCotacao', '1');
+  return errados.length;
 }

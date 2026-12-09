@@ -90,6 +90,20 @@ O build é feito na nuvem da Expo (EAS Build), de graça. Não precisa de Androi
 - Permissões desnecessárias bloqueadas (microfone, armazenamento externo, sobreposição de tela)
 - Ícone e nome próprios na tela do celular
 
+## Novidades da versão 1.7.2
+
+- **Leitor de notificações mais esperto:**
+  - alertas de cotação e cripto ("ARB caiu 6,1% em 24h", "BTC está valendo R$ ...") não viram mais compra;
+  - propaganda e saldo também ficam de fora;
+  - só entra o que tem compra, pagamento, Pix, transferência ou cartão citado.
+- **Lançamentos errados desfeitos:** os alertas de cotação lançados antes por engano são apagados sozinhos na primeira abertura.
+- **Boleto:**
+  - "Você tem um novo boleto · MIDWAY - R$ 60,00" vira "Boleto MIDWAY", fora do cartão;
+  - ele espera no Leitor para você lançar quando pagar;
+  - boleto pago entra direto.
+- **Trava de valor alto:** acima de R$ 5.000, nada entra sozinho; fica no Leitor para você conferir.
+- O nome do cartão ("Nubank Mastercard Gold") não aparece mais como se fosse a loja.
+
 ## Novidades da versão 1.7.1
 
 - **Revisão geral de bugs e segurança:**
