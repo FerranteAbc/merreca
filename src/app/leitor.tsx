@@ -177,6 +177,7 @@ export default function TelaLeitor() {
         {[
           { i: 'bank-outline', t: `Só lê apps de banco e carteira: ${LeitorNotificacoes.appsPermitidos().join(', ')}.` },
           { i: 'filter-outline', t: 'Só guarda avisos com valor em R$. Notificações de outros apps (WhatsApp, e-mail...) são descartadas na hora, sem serem salvas.' },
+          { i: 'lightning-bolt-outline', t: 'Lança na hora, mesmo com o app fechado. Se o Android segurar (economia de bateria), lança quando você abrir o app.' },
           { i: 'cellphone-lock', t: 'Tudo fica no celular. Depois de lançada, a notificação é apagada da fila.' },
           { i: 'content-duplicate', t: 'Se você já lançou o mesmo valor no mesmo dia, ela fica aqui para revisar em vez de duplicar.' },
           { i: 'barcode', t: 'Boleto novo e valor acima de R$ 5.000 também esperam aqui: só entram quando você tocar em Lançar.' },

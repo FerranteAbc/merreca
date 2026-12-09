@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- mantém o celular acordado só os segundos que a importação em segundo plano leva -->
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
   <application>
     <!--
       Serviço que o Android chama a cada notificação nova, só depois que o usuário der
@@ -14,5 +16,9 @@
         <action android:name="android.service.notification.NotificationListenerService" />
       </intent-filter>
     </service>
+    <!-- Roda a importação em segundo plano logo depois que uma notificação de banco chega. -->
+    <service
+      android:name="expo.modules.leitornotificacoes.TarefaImportar"
+      android:exported="false" />
   </application>
 </manifest>

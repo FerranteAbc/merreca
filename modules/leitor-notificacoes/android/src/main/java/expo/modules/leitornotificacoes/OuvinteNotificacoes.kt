@@ -38,6 +38,8 @@ class OuvinteNotificacoes : NotificationListenerService() {
       item.put("texto", texto)
       item.put("quando", sbn.postTime)
       Armazem.adicionar(this, item)
+      // lança já, sem precisar abrir o app
+      TarefaImportar.iniciar(applicationContext)
     } catch (e: Exception) {
       // nunca derrubar o serviço por causa de uma notificação estranha
     }

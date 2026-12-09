@@ -93,7 +93,7 @@ export type Orcamento = {
 // PRAGMA user_version guarda em que versão o banco está. Cada bloco "if (versao < N)"
 // roda uma vez só, então quem já tem dados não perde nada ao atualizar o app.
 
-const VERSAO_ATUAL = 9;
+export const VERSAO_ATUAL = 9;
 
 export async function migrarBanco(db: SQLiteDatabase) {
   await db.execAsync('PRAGMA foreign_keys = ON;');

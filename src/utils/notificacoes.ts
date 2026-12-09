@@ -162,3 +162,36 @@ export async function avisarLancamentosNoCelular(
     // aviso é só um extra: se falhar, o lançamento já foi feito
   }
 }
+
+/** Boleto que chegou ou valor alto: avisa para você lançar (ou ignorar) no Leitor. */
+export async function avisarParaConfirmar(db: SQLiteDatabase, itens: { descricao: string; valor: number }[]) {
+  if (!itens.length) return;
+  try {
+    if (!(await Notifications.getPermissionsAsync()).granted) return;
+    const ocultar = (await obterAjustes(db)).ocultarValores === '1';
+    const um = itens.length === 1 ? itens[0] : null;
+    const boleto = um?.descricao.startsWith('Boleto');
+    if (Platform.OS === 'android') {
+      /* eslint-disable import/namespace -- enums vêm de um export * que o plugin não enxerga */
+      await Notifications.setNotificationChannelAsync(CANAL_LANCAMENTOS, {
+        name: 'Compras lançadas',
+        importance: Notifications.AndroidImportance.DEFAULT,
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
+      });
+      /* eslint-enable import/namespace */
+    }
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: um ? (boleto ? `🧾 ${um.descricao} chegou` : '👀 Valor alto para conferir') : `🧾 ${itens.length} lançamentos para conferir`,
+        body: um
+          ? `${ocultar ? '' : `${formatarReais(um.valor)} · `}${boleto ? 'Quando pagar, toque para lançar.' : `${um.descricao}. Não lancei sozinho: toque para conferir.`}`
+          : 'Boletos ou valores altos esperando você decidir. Toque para ver.',
+        data: { url: '/leitor' },
+        ...(Platform.OS === 'android' ? { channelId: CANAL_LANCAMENTOS } : {}),
+      },
+      trigger: null,
+    });
+  } catch {
+    // é só um aviso
+  }
+}

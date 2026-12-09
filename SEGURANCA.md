@@ -69,6 +69,7 @@ O app **não tem servidor nem faz chamadas de rede**: não há API, conta, login
 - A fila do leitor de notificações fica em `SharedPreferences` sem cifra até o app abrir. Ela guarda apenas o texto das notificações de banco, dentro da área privada do app, e é apagada ao importar.
 - `FLAG_SECURE` vale para a janela principal. Algumas janelas de `Modal` no Android podem aparecer em prints mesmo com a opção ligada.
 - Quem já tinha PINs de tamanhos diferentes deve recriar o PIN de disfarce.
+- Lançamento em segundo plano (1.7.3): uma tarefa sem tela (Headless JS) abre o banco real com a chave do Keystore e grava as compras, sem passar pelo PIN. Ela não mostra nada além do aviso no celular, que segue as regras de privacidade (conteúdo escondido na tela bloqueada e valor oculto se "ocultar valores" estiver ligado). Mesmo com o modo disfarce aberto, esse aviso cita o banco real. Quem não quiser isso pode desligar o "lançar sozinho" no Leitor.
 
 ## 5. Melhorias planejadas
 

@@ -179,7 +179,23 @@ export async function lancarAutomatico(db: SQLiteDatabase) {
  * repetido fica esperando revisão. Fora do automático, tudo espera revisão.
  * Devolve quantos foram lançados agora.
  */
+let importando = false;
+
+/**
+ * Importa a fila. O app aberto e a tarefa em segundo plano podem chamar ao mesmo tempo:
+ * só uma roda por vez, para não lançar a mesma compra duas vezes.
+ */
 export async function importarPendentes(db: SQLiteDatabase): Promise<Importado[]> {
+  if (!LeitorNotificacoes || importando) return [];
+  importando = true;
+  try {
+    return await importarFila(db);
+  } finally {
+    importando = false;
+  }
+}
+
+async function importarFila(db: SQLiteDatabase): Promise<Importado[]> {
   if (!LeitorNotificacoes) return [];
   await desfazerAlertasDeCotacao(db);
   const fila = pendentesNativas();

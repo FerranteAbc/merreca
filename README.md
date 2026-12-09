@@ -90,6 +90,12 @@ O build é feito na nuvem da Expo (EAS Build), de graça. Não precisa de Androi
 - Permissões desnecessárias bloqueadas (microfone, armazenamento externo, sobreposição de tela)
 - Ícone e nome próprios na tela do celular
 
+## Novidades da versão 1.7.3
+
+- **Lança sem abrir o app:** quando chega a notificação do banco, o serviço nativo acorda o app em segundo plano, sem abrir nenhuma tela. A compra é lançada na hora e o aviso "E aí, parceiro..." chega em seguida.
+- **Boleto e valor alto:** quando um deles chega, o celular avisa ("🧾 Boleto MIDWAY chegou"). Tocar no aviso abre o Leitor para você decidir.
+- **Plano B:** se o Android não deixar rodar na hora (economia de bateria), a compra continua guardada e é lançada quando você abrir o app.
+
 ## Novidades da versão 1.7.2
 
 - **Leitor de notificações mais esperto:**
