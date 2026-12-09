@@ -20,7 +20,7 @@ export type Sugestao = {
   duplicada: boolean;
 };
 
-export type Importado = { tid: number; banco: string; descricao: string; valor: number; tipo: 'despesa' | 'renda'; quando: number };
+export type Importado = { tid: number; banco: string; descricao: string; valor: number; tipo: 'despesa' | 'renda'; quando: number; conta?: string };
 
 export const disponivel = () => LeitorNotificacoes !== null;
 
@@ -145,7 +145,8 @@ export async function registrarSugestao(db: SQLiteDatabase, s: Sugestao) {
     data: s.data,
     comentario: s.comentario,
   });
-  await anotarImportado(db, { tid, banco: s.notificacao.banco, descricao: s.comentario || 'Compra', valor: s.valorCentavos, tipo: s.tipo, quando: Date.now() });
+  const conta = (await db.getFirstAsync<{ nome: string; tipo: string }>('SELECT nome, tipo FROM contas WHERE id = ?', [s.contaId])) ?? null;
+  await anotarImportado(db, { tid, banco: s.notificacao.banco, descricao: s.comentario || 'Compra', valor: s.valorCentavos, tipo: s.tipo, quando: Date.now(), conta: conta ? `${conta.tipo === 'cartao' ? 'cartão ' : ''}${conta.nome}` : undefined });
   return tid;
 }
 
@@ -185,7 +186,8 @@ export async function importarPendentes(db: SQLiteDatabase): Promise<Importado[]
   for (const s of sugestoes) {
     if (s.duplicada) continue;
     const tid = await registrarSugestao(db, s);
-    feitos.push({ tid, banco: s.notificacao.banco, descricao: s.comentario || 'Compra', valor: s.valorCentavos, tipo: s.tipo, quando: Date.now() });
+    const registro = (await listarImportados(db))[0];
+    feitos.push(registro?.tid === tid ? registro : { tid, banco: s.notificacao.banco, descricao: s.comentario || 'Compra', valor: s.valorCentavos, tipo: s.tipo, quando: Date.now() });
     lancadas.push(s.notificacao.id);
   }
   if (lancadas.length) LeitorNotificacoes.remover(lancadas);

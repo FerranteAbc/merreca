@@ -2,14 +2,14 @@
 // Nada é enviado para fora; só guardamos quais alertas já foram vistos.
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { listarAcessos } from '../seguranca/pin';
-import { dataISO, formatarReais, mesAtual } from '../utils/formato';
+import { dataISO, formatarReais, mesAtual, nomeDoMes } from '../utils/formato';
 import { definirAjuste, obterAjustes } from './banco';
 import { proximosVencimentos } from './extras';
 import { listarImportados, pendentesNativas } from './importarNotificacoes';
 
 export type Alerta = {
   id: string; // estável: o mesmo alerta não volta como novo
-  tipo: 'padrao' | 'limite' | 'fatura' | 'fixo' | 'acesso' | 'banco';
+  tipo: 'padrao' | 'limite' | 'fatura' | 'fixo' | 'acesso' | 'banco' | 'retro';
   titulo: string;
   texto: string;
   icone: string;
@@ -160,8 +160,8 @@ export async function gerarAlertas(db: SQLiteDatabase, op: { disfarce: boolean }
       lista.push({
         id: `banco:${i.tid}`,
         tipo: 'banco',
-        titulo: `${i.tipo === 'renda' ? 'Entrada' : 'Compra'} do ${i.banco} lançada`,
-        texto: `${i.descricao}: ${formatarReais(i.valor)}. Toque para conferir a categoria.`,
+        titulo: `${i.tipo === 'renda' ? 'Entrada registrada' : 'Compra registrada'} automaticamente`,
+        texto: `Sua ${i.tipo === 'renda' ? 'entrada' : 'compra'} de ${formatarReais(i.valor)} em ${i.descricao} foi registrada no ${i.conta ?? i.banco}. Toque para conferir.`,
         icone: 'bank-check',
         cor: '#22B585',
         data: dataISO(new Date(i.quando)),
@@ -181,6 +181,36 @@ export async function gerarAlertas(db: SQLiteDatabase, op: { disfarce: boolean }
         rota: '/leitor',
       });
   }
+
+  // 6) retrospectivas prontas: a do mês passado na 1ª semana, a do ano de 20/dez até o fim de janeiro
+  const tem = async (prefixo: string) => ((await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM transacoes WHERE substr(data, 1, ?) = ?', [prefixo.length, prefixo]))?.n ?? 0) >= 3;
+  if (hoje.getDate() <= 7) {
+    const anterior = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1);
+    const mesAnt = `${anterior.getFullYear()}-${String(anterior.getMonth() + 1).padStart(2, '0')}`;
+    if (await tem(mesAnt))
+      lista.push({
+        id: `retro:${mesAnt}`,
+        tipo: 'retro',
+        titulo: `Sua retrospectiva de ${nomeDoMes(mesAnt).split(' ')[0]} tá pronta 🎬`,
+        texto: 'Categoria campeã, dia mais caro, seu favorito e quanto sobrou. Toque para ver em slides.',
+        icone: 'movie-open-outline',
+        cor: '#9B5CFF',
+        data: `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-01`,
+        rota: `/retrospectiva?mes=${mesAnt}`,
+      });
+  }
+  const anoRetro = hoje.getMonth() === 11 && hoje.getDate() >= 20 ? hoje.getFullYear() : hoje.getMonth() === 0 ? hoje.getFullYear() - 1 : null;
+  if (anoRetro && (await tem(String(anoRetro))))
+    lista.push({
+      id: `retro:${anoRetro}`,
+      tipo: 'retro',
+      titulo: `Sua retrospectiva de ${anoRetro} tá pronta 🎉`,
+      texto: 'O ano inteiro em slides: mês mais caro, maior gasto, seu favorito e quanto você guardou.',
+      icone: 'party-popper',
+      cor: '#EC4899',
+      data: anoRetro === hoje.getFullYear() ? `${anoRetro}-12-20` : `${hoje.getFullYear()}-01-01`,
+      rota: `/retrospectiva?ano=${anoRetro}`,
+    });
 
   return lista.sort((a, b) => b.data.localeCompare(a.data));
 }

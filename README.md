@@ -90,6 +90,12 @@ O build é feito na nuvem da Expo (EAS Build), de graça. Não precisa de Androi
 - Permissões desnecessárias bloqueadas (microfone, armazenamento externo, sobreposição de tela)
 - Ícone e nome próprios na tela do celular
 
+## Novidades da versão 1.7
+
+- **Notificações com resenha:** no cadastro (e em Ajustes) você escolhe como quer ser chamado: parceiro, parceira ou pelo nome. Quando uma compra dos bancos é lançada, o celular avisa: "E aí, parceiro! 💸 Sua compra de R$ 5,90 em UBER foi registrada no cartão Nubank. Toque pra ver mais 👀". Dentro do app (sino e aviso rápido) o texto é direto: "Sua compra de R$ 5,90 em UBER foi registrada no cartão Nubank"
+- **Retrospectiva do mês:** além da do ano, agora existe a de cada mês (categoria campeã, dia mais caro, favorito, quanto sobrou)
+- **Avisos de retrospectiva:** no dia 1º às 10h, "Sua retrospectiva de novembro tá pronta 🎬"; em 20 de dezembro, a do ano 🎉. Também aparecem no sino. Tocar no aviso abre os slides, mesmo com o app fechado. Dá para desligar em Ajustes › Retrospectivas
+
 ## Novidades da versão 1.6.2
 
 - **Convite para ativar a leitura:** na primeira abertura (uma vez só), uma tela explica o que é lido e leva direto para "Acesso a notificações" do Android. Ao voltar com a chave ligada, o app confirma sozinho

@@ -8,9 +8,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Logo } from '../components/Logo';
 import { Texto } from '../components/Texto';
 import { Botao } from '../components/ui';
-import { listarContas, salvarConta } from '../db/banco';
+import { definirAjuste, listarContas, salvarConta } from '../db/banco';
 import { espaco, fonte, raio, useTema } from '../tema';
 import { AreaTeclado } from '../components/AreaTeclado';
+import { Tocavel } from '../components/Tocavel';
+import { OPCOES_TRATAMENTO, type Tratamento } from '../utils/tratamento';
 
 /** Tela da primeira abertura: pergunta o nome e o saldo atual da carteira. */
 export default function BoasVindas() {
@@ -19,6 +21,7 @@ export default function BoasVindas() {
   const insets = useSafeAreaInsets();
   const [nome, setNomeLocal] = useState('');
   const [saldo, setSaldo] = useState('');
+  const [tratamento, setTratamento] = useState<Tratamento>('neutro');
 
 
   async function comecar() {
@@ -29,6 +32,7 @@ export default function BoasVindas() {
         await salvarConta(db, { ...carteira, saldoInicial: centavos, ativa: true });
       }
     }
+    await definirAjuste(db, 'tratamento', tratamento);
     setNome(nome.trim());
     router.replace('/');
   }
@@ -82,6 +86,28 @@ export default function BoasVindas() {
               maxLength={24}
               autoCapitalize="words"
             />
+          </Animated.View>
+
+          <Animated.View entering={FadeInDown.delay(400).duration(320)} style={{ marginTop: espaco.md }}>
+            <Texto variante="rotulo" cor="rgba(255,255,255,0.8)">
+              Nas notificações, te chamo de...
+            </Texto>
+            <View style={{ flexDirection: 'row', gap: espaco.sm, marginTop: espaco.sm }}>
+              {OPCOES_TRATAMENTO.map((o) => {
+                const ativo = o.valor === tratamento;
+                return (
+                  <Tocavel
+                    key={o.valor}
+                    onPress={() => setTratamento(o.valor)}
+                    style={{ flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: raio.md, borderWidth: 1.5, borderColor: ativo ? c.destaque : '#2C2D31', backgroundColor: ativo ? 'rgba(255,255,255,0.08)' : '#1C1D20' }}
+                  >
+                    <Texto variante="forte" cor={ativo ? '#fff' : 'rgba(255,255,255,0.7)'}>
+                      {o.valor === 'neutro' ? 'Pelo nome' : o.rotulo}
+                    </Texto>
+                  </Tocavel>
+                );
+              })}
+            </View>
           </Animated.View>
 
           <Animated.View entering={FadeInDown.delay(450).duration(320)} style={{ marginTop: espaco.md }}>

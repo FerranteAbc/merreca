@@ -19,22 +19,42 @@ const GRADIENTES = FUNDOS.filter((f) => f.cores).map((f) => f.cores!) as [string
 
 type Slide = { rotulo: string; titulo: string; destaque?: string; detalhe?: string; icone: string };
 
+/** "novembro" a partir de "2026-11" */
+const nomeMesSo = (m: string) => nomeDoMes(m).split(' ')[0];
+const proximoMes = (m: string) => {
+  const [a, mm] = m.split('-').map(Number);
+  return nomeMesSo(`${mm === 12 ? a + 1 : a}-${String((mm % 12) + 1).padStart(2, '0')}`);
+};
+
 function montarSlides(r: Retrospectiva, nome: string): Slide[] {
-  const s: Slide[] = [{ rotulo: `${r.ano}`, titulo: `${nome}, esse foi o seu ano em números`, icone: 'party-popper', detalhe: 'Deslize para o lado →' }];
+  const doMes = !!r.mes;
+  const periodo = doMes ? nomeMesSo(r.mes!) : `${r.ano}`;
+  const s: Slide[] = [
+    {
+      rotulo: doMes ? `${periodo} de ${r.ano}` : periodo,
+      titulo: doMes ? `${nome}, bora ver como foi o seu ${periodo}?` : `${nome}, esse foi o seu ano em números`,
+      icone: doMes ? 'movie-open-outline' : 'party-popper',
+      detalhe: 'Deslize para o lado →',
+    },
+  ];
   s.push({ rotulo: 'Organização', titulo: 'Você registrou', destaque: `${r.registros}`, detalhe: r.registros === 1 ? 'movimentação' : 'movimentações no app', icone: 'notebook-check-outline' });
   const saldo = r.recebido - r.gasto;
   s.push({
-    rotulo: 'O ano todo',
+    rotulo: doMes ? 'O mês todo' : 'O ano todo',
     titulo: `Entraram ${formatarReais(r.recebido)} e saíram`,
     destaque: formatarReais(r.gasto),
-    detalhe: saldo >= 0 ? `Sobraram ${formatarReais(saldo)}. Mandou bem!` : `Faltaram ${formatarReais(-saldo)}. Dá para ajustar em ${r.ano + 1}.`,
+    detalhe: saldo >= 0 ? `Sobraram ${formatarReais(saldo)}. Mandou bem!` : `Faltaram ${formatarReais(-saldo)}. Dá para ajustar em ${doMes ? proximoMes(r.mes!) : r.ano + 1}.`,
     icone: 'cash-multiple',
   });
   if (r.categoriaCampea) {
-    s.push({ rotulo: 'Categoria campeã', titulo: 'Onde mais foi dinheiro', destaque: r.categoriaCampea.nome, detalhe: `${formatarReais(r.categoriaCampea.total)} no ano · ${Math.round((r.categoriaCampea.total / (r.gasto || 1)) * 100)}% dos gastos`, icone: r.categoriaCampea.icone });
+    s.push({ rotulo: 'Categoria campeã', titulo: 'Onde mais foi dinheiro', destaque: r.categoriaCampea.nome, detalhe: `${formatarReais(r.categoriaCampea.total)} ${doMes ? 'no mês' : 'no ano'} · ${Math.round((r.categoriaCampea.total / (r.gasto || 1)) * 100)}% dos gastos`, icone: r.categoriaCampea.icone });
   }
   if (r.mesMaisCaro) {
-    s.push({ rotulo: 'Mês mais caro', titulo: 'O mês que pesou mais', destaque: nomeDoMes(r.mesMaisCaro.mes).split(' ')[0], detalhe: `${formatarReais(r.mesMaisCaro.total)} em gastos`, icone: 'calendar-alert' });
+    s.push(
+      doMes
+        ? { rotulo: 'Dia mais caro', titulo: 'O dia que pesou mais', destaque: formatarData(r.mesMaisCaro.mes), detalhe: `${formatarReais(r.mesMaisCaro.total)} em gastos`, icone: 'calendar-alert' }
+        : { rotulo: 'Mês mais caro', titulo: 'O mês que pesou mais', destaque: nomeMesSo(r.mesMaisCaro.mes), detalhe: `${formatarReais(r.mesMaisCaro.total)} em gastos`, icone: 'calendar-alert' },
+    );
   }
   if (r.servicoFavorito) {
     s.push({ rotulo: 'Seu favorito', titulo: `Você usou ${r.servicoFavorito.nome}`, destaque: `${r.servicoFavorito.vezes}x`, detalhe: `Total de ${formatarReais(r.servicoFavorito.total)}`, icone: 'heart-outline' });
@@ -48,7 +68,8 @@ function montarSlides(r: Retrospectiva, nome: string): Slide[] {
   if (r.guardadoCaixinhas > 0) {
     s.push({ rotulo: 'Caixinhas', titulo: 'Você guardou', destaque: formatarReais(r.guardadoCaixinhas), detalhe: 'para os seus objetivos', icone: 'piggy-bank-outline' });
   }
-  s.push({ rotulo: `${r.ano + 1}`, titulo: `Bora fazer ${r.ano + 1} ainda melhor?`, detalhe: 'Defina limites e caixinhas na aba Planejar.', icone: 'rocket-launch-outline' });
+  const proximo = doMes ? proximoMes(r.mes!) : `${r.ano + 1}`;
+  s.push({ rotulo: proximo, titulo: `Bora fazer ${proximo} ainda melhor?`, detalhe: 'Defina limites e caixinhas na aba Planejar.', icone: 'rocket-launch-outline' });
   return s;
 }
 
@@ -57,23 +78,24 @@ export default function TelaRetrospectiva() {
   const { c, nome } = useTema();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const params = useLocalSearchParams<{ ano?: string }>();
-  const ano = params.ano ? Number(params.ano) : new Date().getFullYear();
+  const params = useLocalSearchParams<{ ano?: string; mes?: string }>();
+  const mes = params.mes && /^\d{4}-\d{2}$/.test(params.mes) ? params.mes : null;
+  const ano = mes ? Number(mes.slice(0, 4)) : params.ano ? Number(params.ano) : new Date().getFullYear();
   const [slides, setSlides] = useState<Slide[]>([]);
   const [atual, setAtual] = useState(0);
   const [dados, setDados] = useState<Retrospectiva | null>(null);
 
   useEffect(() => {
-    gerarRetrospectiva(db, ano).then((r) => {
+    gerarRetrospectiva(db, ano, mes).then((r) => {
       setDados(r);
       setSlides(montarSlides(r, nome));
     });
-  }, [db, ano, nome]);
+  }, [db, ano, mes, nome]);
 
   function compartilhar() {
     if (!dados) return;
     const linhas = [
-      `Meu ${dados.ano} em números 📊`,
+      `Meu ${dados.mes ? `${nomeMesSo(dados.mes)} de ${dados.ano}` : dados.ano} em números 📊`,
       `${dados.registros} movimentações registradas`,
       dados.categoriaCampea ? `Categoria campeã: ${dados.categoriaCampea.nome}` : '',
       dados.servicoFavorito ? `Favorito: ${dados.servicoFavorito.nome} (${dados.servicoFavorito.vezes}x)` : '',
@@ -87,7 +109,7 @@ export default function TelaRetrospectiva() {
       <View style={{ flex: 1, backgroundColor: c.fundo, alignItems: 'center', justifyContent: 'center', padding: espaco.lg }}>
         <Icone nome="calendar-blank-outline" size={48} color={c.textoSec} />
         <Texto variante="subtitulo" style={{ marginTop: espaco.md, textAlign: 'center' }}>
-          Ainda não há registros em {ano}
+          Ainda não há registros em {mes ? nomeDoMes(mes) : ano}
         </Texto>
         <Botao texto="Voltar" variante="secundario" onPress={() => router.back()} />
       </View>

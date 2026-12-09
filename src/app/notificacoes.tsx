@@ -20,6 +20,7 @@ const ROTULO: Record<Alerta['tipo'], string> = {
   fixo: 'Gasto fixo',
   acesso: 'Segurança',
   banco: 'Banco',
+  retro: 'Retrospectiva',
 };
 
 export default function TelaNotificacoes() {

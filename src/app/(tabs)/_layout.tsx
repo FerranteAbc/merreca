@@ -17,6 +17,9 @@ import { Tabs } from 'expo-router/tabs';
 import { BarraAbas } from '../../components/BarraAbas';
 import { useTema } from '../../tema';
 
+// avisos já abertos (para não abrir a mesma tela de novo quando as abas remontam)
+const respostasAbertas = new Set<string>();
+
 export default function TabsLayout() {
   const { c, nome } = useTema();
   const db = useSQLiteContext();
@@ -33,7 +36,7 @@ export default function TabsLayout() {
       if (lidas.length)
         mostrarToast(
           lidas.length === 1
-            ? `${lidas[0].tipo === 'renda' ? 'Entrada' : 'Compra'} do ${lidas[0].banco} lançada: ${lidas[0].descricao}`
+            ? `${lidas[0].tipo === 'renda' ? 'Entrada' : 'Compra'} em ${lidas[0].descricao} registrada no ${lidas[0].conta ?? lidas[0].banco}`
             : `${lidas.length} lançamentos dos bancos adicionados`,
         );
       if (lidas.length) avisarLancamentosNoCelular(db, lidas);
@@ -54,11 +57,16 @@ export default function TabsLayout() {
     const sub = AppState.addEventListener('change', (estado) => {
       if (estado === 'active') lancar();
     });
-    // tocar no aviso "compra registrada" abre o lançamento
-    const toque = Notifications.addNotificationResponseReceivedListener((r) => {
+    // tocar no aviso (compra registrada, retrospectiva) abre a tela certa
+    const abrir = (r: Notifications.NotificationResponse | null) => {
+      if (!r || respostasAbertas.has(r.notification.request.identifier)) return;
+      respostasAbertas.add(r.notification.request.identifier);
       const url = r.notification.request.content.data?.url;
       if (typeof url === 'string' && url.startsWith('/')) router.push(url as never);
-    });
+    };
+    // app aberto a partir do aviso (estava fechado)
+    Notifications.getLastNotificationResponseAsync().then(abrir).catch(() => {});
+    const toque = Notifications.addNotificationResponseReceivedListener(abrir);
     return () => {
       sub.remove();
       toque.remove();

@@ -4,7 +4,8 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { Platform } from 'react-native';
 import { obterAjustes } from '../db/banco';
 import { listarRecorrentes } from '../db/extras';
-import { formatarReais } from './formato';
+import { formatarReais, nomeDoMes } from './formato';
+import { lerTratamento, mensagemResenha, mensagemRetrospectiva } from './tratamento';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -75,6 +76,25 @@ export async function reagendarAvisos(db: SQLiteDatabase) {
         });
       }
     }
+
+    // retrospectivas: a do mês no dia 1º (10h) e a do ano em 20 de dezembro (10h)
+    if (ajustes.avisoRetrospectiva !== '0') {
+      const agora = new Date();
+      const tratamento = lerTratamento(ajustes.tratamento);
+      const proximoDia1 = new Date(agora.getFullYear(), agora.getMonth() + 1, 1, 10, 7);
+      const mesQueAcaba = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, '0')}`;
+      const m = mensagemRetrospectiva({ tratamento, nome: ajustes.nome, tipo: 'mes', rotulo: nomeDoMes(mesQueAcaba).split(' ')[0], semente: agora.getMonth() * 7 + 3 });
+      await Notifications.scheduleNotificationAsync({
+        content: { title: m.titulo, body: m.corpo, data: { url: `/retrospectiva?mes=${mesQueAcaba}` } },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: proximoDia1, ...canal },
+      });
+      const anoAlvo = agora.getMonth() === 11 && agora.getDate() >= 20 ? agora.getFullYear() + 1 : agora.getFullYear();
+      const a = mensagemRetrospectiva({ tratamento, nome: ajustes.nome, tipo: 'ano', rotulo: String(anoAlvo), semente: anoAlvo });
+      await Notifications.scheduleNotificationAsync({
+        content: { title: a.titulo, body: a.corpo, data: { url: `/retrospectiva?ano=${anoAlvo}` } },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(anoAlvo, 11, 20, 10, 7), ...canal },
+      });
+    }
   } catch {
     // no Expo Go alguns recursos de notificação podem não estar disponíveis: o app segue normal
   }
@@ -89,7 +109,7 @@ const CANAL_LANCAMENTOS = 'lancamentos';
  */
 export async function avisarLancamentosNoCelular(
   db: SQLiteDatabase,
-  lidas: { tid: number; banco: string; descricao: string; valor: number; tipo: 'despesa' | 'renda' }[],
+  lidas: { tid: number; banco: string; descricao: string; valor: number; tipo: 'despesa' | 'renda'; conta?: string }[],
 ) {
   if (!lidas.length) return;
   try {
@@ -104,12 +124,27 @@ export async function avisarLancamentosNoCelular(
       });
       /* eslint-enable import/namespace */
     }
-    const valor = (v: number) => (ocultar ? '' : ` · ${formatarReais(v)}`);
+    const aj = await obterAjustes(db);
+    const tratamento = lerTratamento(aj.tratamento);
     const um = lidas.length === 1 ? lidas[0] : null;
+    const msg = um
+      ? mensagemResenha({
+          tratamento,
+          nome: aj.nome,
+          tipo: um.tipo,
+          valor: ocultar ? null : formatarReais(um.valor),
+          onde: um.descricao,
+          conta: um.conta ?? um.banco,
+          semente: um.tid,
+        })
+      : {
+          titulo: `${tratamento === 'neutro' ? 'E aí' : `E aí, ${tratamento}`}! 🧾`,
+          corpo: `Registrei ${lidas.length} lançamentos dos bancos pra você${ocultar ? '' : ` (${lidas.slice(0, 3).map((l) => `${l.descricao} ${formatarReais(l.valor)}`).join(', ')}${lidas.length > 3 ? '...' : ''})`}. Toque pra ver mais 👀`,
+        };
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: um ? `${um.tipo === 'renda' ? 'Entrada' : 'Compra'} do ${um.banco} registrada` : `${lidas.length} lançamentos dos bancos registrados`,
-        body: um ? `${um.descricao}${valor(um.valor)}` : lidas.slice(0, 4).map((l) => `${l.descricao}${valor(l.valor)}`).join('\n'),
+        title: msg.titulo,
+        body: msg.corpo,
         data: { url: um ? `/transacao?id=${um.tid}` : '/notificacoes' },
         ...(Platform.OS === 'android' ? { channelId: CANAL_LANCAMENTOS } : {}),
       },

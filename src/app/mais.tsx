@@ -19,6 +19,7 @@ import { Avatar } from '../components/Avatar';
 import { FundoGradiente } from '../components/FundoGradiente';
 import { apagarFotoPerfil, escolherFotoPerfil } from '../utils/fotoPerfil';
 import { Opcao, Secao } from '../components/Opcao';
+import { lerTratamento, OPCOES_TRATAMENTO, type Tratamento } from '../utils/tratamento';
 
 export default function TelaAjustes() {
   const db = useSQLiteContext();
@@ -29,6 +30,8 @@ export default function TelaAjustes() {
   const [numeros, setNumeros] = useState({ transacoes: 0, contas: 0, limites: 0 });
   const [lembreteDiario, setLembreteDiario] = useState(false);
   const [avisoVencimentos, setAvisoVencimentos] = useState(false);
+  const [tratamento, setTratamento] = useState<Tratamento>('neutro');
+  const [avisoRetro, setAvisoRetro] = useState(true);
 
   useFocusEffect(
     useCallback(() => {
@@ -42,6 +45,8 @@ export default function TelaAjustes() {
         const aj = await obterAjustes(db);
         setLembreteDiario(aj.lembreteDiario === '1');
         setAvisoVencimentos(aj.avisoVencimentos === '1');
+        setTratamento(lerTratamento(aj.tratamento));
+        setAvisoRetro(aj.avisoRetrospectiva !== '0');
       })();
     }, [db]),
   );
@@ -98,13 +103,14 @@ export default function TelaAjustes() {
     mostrarToast(ligar ? 'Bloqueio ativado' : 'Bloqueio desativado');
   }
 
-  async function alternarAviso(chave: 'lembreteDiario' | 'avisoVencimentos', ligar: boolean) {
+  async function alternarAviso(chave: 'lembreteDiario' | 'avisoVencimentos' | 'avisoRetrospectiva', ligar: boolean) {
     if (ligar && !(await pedirPermissao())) {
       mostrarToast('Permita as notificações nas configurações do celular', 'erro');
       return;
     }
     await definirAjuste(db, chave, ligar ? '1' : '0');
     if (chave === 'lembreteDiario') setLembreteDiario(ligar);
+    else if (chave === 'avisoRetrospectiva') setAvisoRetro(ligar);
     else setAvisoVencimentos(ligar);
     await reagendarAvisos(db);
     if (ligar) mostrarToast(chave === 'lembreteDiario' ? 'Lembrete às 21h ativado' : 'Avisos de vencimento ativados');
@@ -315,6 +321,31 @@ export default function TelaAjustes() {
         direita={<Switch value={avisoVencimentos} onValueChange={(v) => alternarAviso('avisoVencimentos', v)} trackColor={{ true: c.primaria, false: c.borda }} thumbColor="#fff" />}
       />
 
+      <Opcao
+        icone="movie-open-outline"
+        texto="Retrospectivas"
+        detalhe="Aviso no dia 1º (o mês que passou) e em 20/dez (o ano)"
+        direita={<Switch value={avisoRetro} onValueChange={(v) => alternarAviso('avisoRetrospectiva', v)} trackColor={{ true: c.primaria, false: c.borda }} thumbColor="#fff" />}
+      />
+      <View style={{ backgroundColor: c.card, borderRadius: raio.lg, padding: espaco.md, marginBottom: espaco.sm }}>
+        <Texto variante="forte" style={{ marginBottom: 4 }}>
+          Nas notificações, te chamo de
+        </Texto>
+        <Texto variante="legenda" style={{ marginBottom: espaco.sm }}>
+          Ex.: &quot;E aí, {tratamento === 'neutro' ? nome.split(' ')[0] || 'você' : tratamento}! 💸 Sua compra foi registrada...&quot;
+        </Texto>
+        <Segmentado<Tratamento>
+          opcoes={OPCOES_TRATAMENTO.map((o) => ({ ...o, rotulo: o.valor === 'neutro' ? 'Pelo nome' : o.rotulo }))}
+          valor={tratamento}
+          onChange={async (t) => {
+            setTratamento(t);
+            await definirAjuste(db, 'tratamento', t);
+          }}
+          fundo={c.fundo}
+          corAtiva={c.cardElevado}
+        />
+      </View>
+
       <Secao titulo="Segurança" />
       <Opcao
         icone="fingerprint"
@@ -350,6 +381,17 @@ export default function TelaAjustes() {
 
       <Secao titulo="Dados" />
       <Opcao icone="party-popper" texto={`Retrospectiva ${new Date().getFullYear()}`} detalhe="Seu ano em slides" onPress={() => router.push('/retrospectiva')} />
+      <Opcao
+        icone="movie-open-outline"
+        texto="Retrospectiva do mês passado"
+        detalhe="O mês que acabou em slides"
+        onPress={() => {
+          const d = new Date();
+          d.setDate(1);
+          d.setMonth(d.getMonth() - 1);
+          router.push({ pathname: '/retrospectiva', params: { mes: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` } });
+        }}
+      />
       <Opcao icone="database-lock-outline" texto="Backup criptografado" detalhe="Salvar ou restaurar com senha" onPress={() => router.push('/backup')} />
       <Opcao icone="file-delimited-outline" texto="Exportar planilha" detalhe="CSV para Excel ou Google Planilhas" onPress={exportarCSV} />
       <Opcao icone="shield-check-outline" texto="Privacidade" detalhe="Seus dados ficam só neste celular e fora do backup automático do Android" />
