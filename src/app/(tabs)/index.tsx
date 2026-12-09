@@ -24,11 +24,12 @@ import {
   type Transacao,
 } from '../../db/banco';
 import { espaco, fonte, raio, sombraSuave, useDinheiro, useTema } from '../../tema';
-import { proximosVencimentos, totalAReceber, type Vencimento } from '../../db/extras';
+import { totalAReceber, type Vencimento } from '../../db/extras';
+import { itensDaAgenda } from '../../db/agenda';
 import { obterFundo } from '../../tema/fundos';
 import { FundoGradiente } from '../../components/FundoGradiente';
 import { Avatar } from '../../components/Avatar';
-import { deslocarMes, mesAtual } from '../../utils/formato';
+import { dataISO, deslocarMes, mesAtual } from '../../utils/formato';
 import { useFocoEDados } from '../../utils/recarregar';
 import { corDaFaixa, evolucaoComNotas, ROTULO_FAIXA, type Nota } from '../../db/evolucao';
 import { contarNaoLidos } from '../../db/alertas';
@@ -73,7 +74,11 @@ export default function TelaInicio() {
         setAlertas(orc.filter((o) => o.gasto_centavos >= o.limite_centavos * 0.8));
         setUltimas(await ultimasTransacoes(db, 5));
         setMaior(await maiorGastoDoMes(db, anoMes));
-        setVencimentos(await proximosVencimentos(db, 7));
+        // fixos, faturas e boletos da Agenda que vencem nos próximos 7 dias (de hoje em diante)
+        const hj = new Date();
+        const ate = new Date(hj.getFullYear(), hj.getMonth(), hj.getDate() + 7);
+        const prox = (await itensDaAgenda(db, dataISO(hj), dataISO(ate))).filter((x) => !x.pago && x.valor !== null && x.tipo !== 'viagem');
+        setVencimentos(prox.map((x) => ({ titulo: x.titulo, valor: x.valor ?? 0, data: x.data, icone: x.icone, cor: x.cor, tipo: x.tipo === 'fatura' ? 'fatura' : 'fixo' })));
         setAReceber(await totalAReceber(db));
         setNotas(await evolucaoComNotas(db, 6));
         setNaoLidos(await contarNaoLidos(db, { disfarce }));
@@ -240,7 +245,7 @@ export default function TelaInicio() {
       {/* Próximos vencimentos */}
       {vencimentos.length > 0 && (
         <>
-          <TituloSecao texto="Próximos 7 dias" acao={{ rotulo: 'Fixos', onPress: () => router.push({ pathname: '/orcamentos', params: { aba: 'fixos' } }) }} />
+          <TituloSecao texto="Próximos 7 dias" acao={{ rotulo: 'Agenda', onPress: () => router.push('/agenda') }} />
           <Card indice={2} style={{ paddingVertical: 6 }}>
             {vencimentos.map((v, i) => {
               const [a, m, d] = v.data.split('-').map(Number);

@@ -6,6 +6,7 @@ import { dataISO } from '../utils/formato';
 import { interpretar, normalizar } from '../utils/interpretar';
 import { lerNotificacaoBanco } from '../utils/notificacaoBanco';
 import { definirAjuste, excluirTransacao, listarContas, listarTodasCategorias, listarTodosServicos, obterAjustes, type Conta } from './banco';
+import { anotarBoletoDaNotificacao } from './agenda';
 import { registrarLancamento } from './extras';
 
 export type Sugestao = {
@@ -20,6 +21,8 @@ export type Sugestao = {
   duplicada: boolean;
   /** boleto que chegou ou valor alto: só entra quando você tocar em Lançar */
   confirmar: boolean;
+  /** boleto novo: vai para a Agenda em vez de virar gasto */
+  boleto: { vencimento: string | null } | null;
 };
 
 export type Importado = { tid: number; banco: string; descricao: string; valor: number; tipo: 'despesa' | 'renda'; quando: number; conta?: string };
@@ -135,6 +138,7 @@ export async function montarSugestoes(db: SQLiteDatabase, fila: NotificacaoBanco
       comentario: lida.estabelecimento,
       duplicada,
       confirmar: !!lida.confirmar,
+      boleto: lida.boleto ?? null,
     });
   }
   return { sugestoes, ignoradas };
@@ -185,8 +189,10 @@ let importando = false;
  * Importa a fila. O app aberto e a tarefa em segundo plano podem chamar ao mesmo tempo:
  * só uma roda por vez, para não lançar a mesma compra duas vezes.
  */
-export async function importarPendentes(db: SQLiteDatabase): Promise<Importado[]> {
-  if (!LeitorNotificacoes || importando) return [];
+export type ResultadoImportacao = { feitos: Importado[]; boletos: { titulo: string; valor: number }[] };
+
+export async function importarPendentes(db: SQLiteDatabase): Promise<ResultadoImportacao> {
+  if (!LeitorNotificacoes || importando) return { feitos: [], boletos: [] };
   importando = true;
   try {
     return await importarFila(db);
@@ -195,14 +201,33 @@ export async function importarPendentes(db: SQLiteDatabase): Promise<Importado[]
   }
 }
 
-async function importarFila(db: SQLiteDatabase): Promise<Importado[]> {
-  if (!LeitorNotificacoes) return [];
+async function importarFila(db: SQLiteDatabase): Promise<ResultadoImportacao> {
+  const vazio: ResultadoImportacao = { feitos: [], boletos: [] };
+  if (!LeitorNotificacoes) return vazio;
   await desfazerAlertasDeCotacao(db);
   const fila = pendentesNativas();
-  if (!fila.length) return [];
-  const { sugestoes, ignoradas } = await montarSugestoes(db, fila);
+  if (!fila.length) return vazio;
+  const { sugestoes: todas, ignoradas } = await montarSugestoes(db, fila);
   if (ignoradas.length) LeitorNotificacoes.remover(ignoradas);
-  if (!(await lancarAutomatico(db))) return [];
+
+  // boleto que chegou não é gasto ainda: vai para a Agenda, com lembrete
+  const boletos: ResultadoImportacao['boletos'] = [];
+  const paraAgenda: string[] = [];
+  for (const s of todas.filter((x) => x.boleto)) {
+    const id = await anotarBoletoDaNotificacao(db, {
+      notificacaoId: s.notificacao.id,
+      titulo: s.comentario || 'Boleto',
+      valorCentavos: s.valorCentavos,
+      vencimento: s.boleto?.vencimento ?? null,
+      recebidoEm: new Date(s.notificacao.quando),
+    });
+    if (id) boletos.push({ titulo: s.comentario || 'Boleto', valor: s.valorCentavos });
+    paraAgenda.push(s.notificacao.id);
+  }
+  if (paraAgenda.length) LeitorNotificacoes.remover(paraAgenda);
+  const sugestoes = todas.filter((x) => !x.boleto);
+
+  if (!(await lancarAutomatico(db))) return { feitos: [], boletos };
   const feitos: Importado[] = [];
   const lancadas: string[] = [];
   for (const s of sugestoes) {
@@ -213,7 +238,7 @@ async function importarFila(db: SQLiteDatabase): Promise<Importado[]> {
     lancadas.push(s.notificacao.id);
   }
   if (lancadas.length) LeitorNotificacoes.remover(lancadas);
-  return feitos;
+  return { feitos, boletos };
 }
 
 /**

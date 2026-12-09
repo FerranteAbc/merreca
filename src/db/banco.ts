@@ -93,7 +93,7 @@ export type Orcamento = {
 // PRAGMA user_version guarda em que versão o banco está. Cada bloco "if (versao < N)"
 // roda uma vez só, então quem já tem dados não perde nada ao atualizar o app.
 
-export const VERSAO_ATUAL = 9;
+export const VERSAO_ATUAL = 10;
 
 export async function migrarBanco(db: SQLiteDatabase) {
   await db.execAsync('PRAGMA foreign_keys = ON;');
@@ -353,6 +353,31 @@ export async function migrarBanco(db: SQLiteDatabase) {
       await db.execAsync(`
         ALTER TABLE contas ADD COLUMN final_cartao TEXT;
         PRAGMA user_version = 9;
+      `);
+    });
+  }
+
+  if (versao < 10) {
+    // v1.8: agenda (boletos e lembretes com data)
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS agenda (
+          id             INTEGER PRIMARY KEY AUTOINCREMENT,
+          tipo           TEXT NOT NULL CHECK (tipo IN ('boleto', 'lembrete')),
+          titulo         TEXT NOT NULL,
+          data           TEXT NOT NULL,            -- AAAA-MM-DD do vencimento
+          valor_centavos INTEGER CHECK (valor_centavos IS NULL OR valor_centavos > 0),
+          observacao     TEXT,
+          pago           INTEGER NOT NULL DEFAULT 0,
+          pago_tid       INTEGER REFERENCES transacoes(id) ON DELETE SET NULL,
+          origem         TEXT NOT NULL DEFAULT 'manual', -- manual | notificacao | calendario
+          origem_id      TEXT,                     -- id da notificação ou do evento lido (não importa duas vezes)
+          descartado     INTEGER NOT NULL DEFAULT 0,
+          criado_em      TEXT NOT NULL DEFAULT (date('now', 'localtime'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_agenda_data ON agenda(data);
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_agenda_origem ON agenda(origem, origem_id) WHERE origem_id IS NOT NULL;
+        PRAGMA user_version = 10;
       `);
     });
   }
@@ -646,8 +671,9 @@ export async function apagarDados(db: SQLiteDatabase) {
       DELETE FROM eventos;
       DELETE FROM patrimonio;
       DELETE FROM patrimonio_historico;
+      DELETE FROM agenda;
       UPDATE contas SET saldo_inicial_centavos = 0;
-      DELETE FROM ajustes WHERE chave IN ('nome', 'bloqueio', 'ocultarValores', 'fotoPerfil', 'alertasLidos', 'importadosBanco', 'convidouLeitor', 'tratamento', 'leitorAutomatico', 'avisoRetrospectiva');
+      DELETE FROM ajustes WHERE chave IN ('nome', 'bloqueio', 'ocultarValores', 'fotoPerfil', 'alertasLidos', 'importadosBanco', 'convidouLeitor', 'tratamento', 'leitorAutomatico', 'avisoRetrospectiva', 'agendaSincronizar', 'agendaCalendario', 'agendaCalendarioNome', 'agendaEventos', 'agendaLerCelular', 'avisadasConfirmar', 'limpouCotacao');
     `);
   });
 }

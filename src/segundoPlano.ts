@@ -6,7 +6,7 @@ import { AppRegistry } from 'react-native';
 import { definirAjuste, NOME_BANCO, obterAjustes, VERSAO_ATUAL } from './db/banco';
 import { aplicarChaveDoBanco } from './db/cifra';
 import { importarPendentes, montarSugestoes, pendentesNativas } from './db/importarNotificacoes';
-import { avisarLancamentosNoCelular, avisarParaConfirmar } from './utils/notificacoes';
+import { avisarLancamentosNoCelular, avisarParaConfirmar, reagendarAvisos } from './utils/notificacoes';
 import { avisarMudancaDeDados } from './utils/recarregar';
 
 export const TAREFA_IMPORTAR = 'MerrecaImportar';
@@ -21,13 +21,15 @@ async function importarEmSegundoPlano() {
     if ((v?.user_version ?? 0) !== VERSAO_ATUAL) return;
     await db.execAsync('PRAGMA foreign_keys = ON;');
 
-    const lidas = await importarPendentes(db);
-    if (lidas.length) {
-      await avisarLancamentosNoCelular(db, lidas);
-      avisarMudancaDeDados(); // se o app estiver aberto, as telas se atualizam
+    const { feitos: lidas, boletos } = await importarPendentes(db);
+    if (lidas.length) await avisarLancamentosNoCelular(db, lidas);
+    if (boletos.length) {
+      await avisarParaConfirmar(db, boletos.map((b) => ({ descricao: b.titulo, valor: b.valor })));
+      await reagendarAvisos(db); // lembrete na véspera do vencimento
     }
+    if (lidas.length || boletos.length) avisarMudancaDeDados(); // se o app estiver aberto, as telas se atualizam
 
-    // boleto que chegou e valor alto: avisa uma vez para você decidir no Leitor
+    // valor alto: avisa uma vez para você decidir no Leitor
     const { sugestoes } = await montarSugestoes(db, pendentesNativas());
     const jaAvisadas = new Set<string>(JSON.parse((await obterAjustes(db)).avisadasConfirmar ?? '[]') as string[]);
     const novas = sugestoes.filter((s) => s.confirmar && !jaAvisadas.has(s.notificacao.id));

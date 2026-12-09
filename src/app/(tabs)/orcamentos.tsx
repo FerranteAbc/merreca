@@ -14,6 +14,7 @@ import { espaco, raio, useTema } from '../../tema';
 type Secao = 'limites' | 'caixinhas' | 'fixos';
 
 const FERRAMENTAS = [
+  { titulo: 'Agenda', texto: 'Boletos e vencimentos', icone: 'calendar-check-outline', cor: '#F05252', rota: '/agenda' },
   { titulo: 'Patrimônio', texto: 'Bens e investimentos', icone: 'bank-outline', cor: '#22B585', rota: '/patrimonio' },
   { titulo: 'Simuladores', texto: 'Faça as contas', icone: 'calculator-variant-outline', cor: '#4F9DFF', rota: '/simuladores' },
   { titulo: 'Viagens', texto: 'Orçamento e datas', icone: 'airplane', cor: '#F5A524', rota: '/eventos' },

@@ -180,7 +180,7 @@ export default function TelaLeitor() {
           { i: 'lightning-bolt-outline', t: 'Lança na hora, mesmo com o app fechado. Se o Android segurar (economia de bateria), lança quando você abrir o app.' },
           { i: 'cellphone-lock', t: 'Tudo fica no celular. Depois de lançada, a notificação é apagada da fila.' },
           { i: 'content-duplicate', t: 'Se você já lançou o mesmo valor no mesmo dia, ela fica aqui para revisar em vez de duplicar.' },
-          { i: 'barcode', t: 'Boleto novo e valor acima de R$ 5.000 também esperam aqui: só entram quando você tocar em Lançar.' },
+          { i: 'barcode', t: 'Boleto novo vai para a Agenda, com lembrete. Valor acima de R$ 5.000 espera aqui até você tocar em Lançar.' },
           { i: 'chart-line-variant', t: 'Cotação, cripto, investimento, saldo e propaganda são ignorados.' },
         ].map((x, i) => (
           <View key={x.i} style={{ flexDirection: 'row', gap: 10, marginTop: i ? espaco.md : 0 }}>

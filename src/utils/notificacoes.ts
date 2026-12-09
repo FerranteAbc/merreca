@@ -4,7 +4,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { Platform } from 'react-native';
 import { obterAjustes } from '../db/banco';
 import { listarRecorrentes } from '../db/extras';
-import { formatarReais, nomeDoMes } from './formato';
+import { dataISO, formatarReais, nomeDoMes } from './formato';
 import { lerTratamento, mensagemResenha, mensagemRetrospectiva } from './tratamento';
 
 Notifications.setNotificationHandler({
@@ -78,6 +78,30 @@ export async function reagendarAvisos(db: SQLiteDatabase) {
         await Notifications.scheduleNotificationAsync({
           content: { title: `Fatura do ${c.nome} vence amanhã`, body: 'Abra o app para ver o valor e marcar como paga.' },
           trigger: { type: Notifications.SchedulableTriggerInputTypes.MONTHLY, day: Math.min(c.dia_vencimento - 1, 28), hour: 9, minute: 0, ...canal },
+        });
+      }
+    }
+
+    // boletos e lembretes da Agenda: véspera e dia, às 9h (você anotou, então sempre avisa)
+    const agora0 = new Date();
+    const de = dataISO(agora0);
+    const ate = dataISO(new Date(agora0.getFullYear(), agora0.getMonth(), agora0.getDate() + 60));
+    const anotados = await db.getAllAsync<{ id: number; tipo: string; titulo: string; data: string; valor_centavos: number | null }>(
+      'SELECT id, tipo, titulo, data, valor_centavos FROM agenda WHERE pago = 0 AND descartado = 0 AND data BETWEEN ? AND ? ORDER BY data LIMIT 25',
+      [de, ate],
+    );
+    for (const l of anotados) {
+      const [a, m, d] = l.data.split('-').map(Number);
+      const valor = l.valor_centavos && ajustes.ocultarValores !== '1' ? ` · ${formatarReais(l.valor_centavos)}` : '';
+      const marcos: [Date, string][] = [
+        [new Date(a, m - 1, d - 1, 9, 0), `Amanhã: ${l.titulo}${valor}`],
+        [new Date(a, m - 1, d, 9, 0), `Hoje: ${l.titulo}${valor}`],
+      ];
+      for (const [quando, titulo] of marcos) {
+        if (quando <= agora0) continue;
+        await Notifications.scheduleNotificationAsync({
+          content: { title: `${l.tipo === 'boleto' ? '🧾' : '🔔'} ${titulo}`, body: l.tipo === 'boleto' ? 'Pagou? Toque e marque na Agenda.' : 'Toque para ver na Agenda.', data: { url: '/agenda' } },
+          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: quando, ...canal },
         });
       }
     }
@@ -182,11 +206,11 @@ export async function avisarParaConfirmar(db: SQLiteDatabase, itens: { descricao
     }
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: um ? (boleto ? `🧾 ${um.descricao} chegou` : '👀 Valor alto para conferir') : `🧾 ${itens.length} lançamentos para conferir`,
+        title: um ? (boleto ? `🧾 ${um.descricao} chegou` : '👀 Valor alto para conferir') : `🧾 ${itens.length} itens para conferir`,
         body: um
-          ? `${ocultar ? '' : `${formatarReais(um.valor)} · `}${boleto ? 'Quando pagar, toque para lançar.' : `${um.descricao}. Não lancei sozinho: toque para conferir.`}`
-          : 'Boletos ou valores altos esperando você decidir. Toque para ver.',
-        data: { url: '/leitor' },
+          ? `${ocultar ? '' : `${formatarReais(um.valor)} · `}${boleto ? 'Anotei na Agenda. Quando pagar, toque em Paguei.' : `${um.descricao}. Não lancei sozinho: toque para conferir.`}`
+          : 'Boletos ou valores altos esperando você. Toque para ver.',
+        data: { url: boleto || itens.every((x) => x.descricao.startsWith('Boleto')) ? '/agenda' : '/leitor' },
         ...(Platform.OS === 'android' ? { channelId: CANAL_LANCAMENTOS } : {}),
       },
       trigger: null,

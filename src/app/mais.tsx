@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -23,6 +24,9 @@ import { lerTratamento, OPCOES_TRATAMENTO, type Tratamento } from '../utils/trat
 import { LeitorNotificacoes } from '../../modules/leitor-notificacoes';
 import { limparAcessos, removerPin, zerarTrava } from '../seguranca/pin';
 import { useModo } from '../seguranca/modo';
+import { Folha } from '../components/Folha';
+import { removerEventosDaAgenda } from '../utils/agendaCelular';
+import { encerrarSessao } from '../seguranca/sessao';
 
 export default function TelaAjustes() {
   const db = useSQLiteContext();
@@ -36,6 +40,7 @@ export default function TelaAjustes() {
   const [tratamento, setTratamento] = useState<Tratamento>('neutro');
   const { disfarce } = useModo();
   const [avisoRetro, setAvisoRetro] = useState(true);
+  const [folha, setFolha] = useState<null | 'sair' | 'apagar'>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -120,46 +125,32 @@ export default function TelaAjustes() {
     if (ligar) mostrarToast(chave === 'lembreteDiario' ? 'Lembrete às 21h ativado' : 'Avisos de vencimento ativados');
   }
 
-  function sair() {
-    Alert.alert('Sair', 'Você volta para a tela de boas-vindas. Quer manter seus lançamentos neste celular?', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Sair e manter dados',
-        onPress: () => {
-          setNome('');
-          router.replace('/boas-vindas');
-        },
-      },
-      { text: 'Apagar tudo', style: 'destructive', onPress: confirmarApagar },
-    ]);
+  /** Sair só desliga você do app: os lançamentos continuam neste celular para quando voltar. */
+  async function sair() {
+    setFolha(null);
+    await encerrarSessao(db);
+    router.replace('/');
   }
 
-  function confirmarApagar() {
-    Alert.alert('Apagar todos os dados?', 'Transações, limites e saldos serão apagados. Isso não pode ser desfeito.', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Apagar',
-        style: 'destructive',
-        onPress: async () => {
-          // com bloqueio ligado, confirma que é você antes de apagar
-          if (bloqueio && !(await autenticar('Confirme para apagar seus dados'))) return;
-          await apagarDados(db);
-          // o que fica fora do banco também vai embora: fila de notificações, PINs e registro de acessos
-          if (!disfarce) {
-            LeitorNotificacoes?.limpar();
-            await removerPin('app');
-            await limparAcessos();
-            await zerarTrava();
-          }
-          apagarFotoPerfil(foto);
-          setFoto(null);
-          setBloqueio(false);
-          setOcultarValores(false);
-          setNome('');
-          router.replace('/boas-vindas');
-        },
-      },
-    ]);
+  async function apagarTudo() {
+    setFolha(null);
+    // com bloqueio ligado, confirma que é você antes de apagar
+    if (bloqueio && !(await autenticar('Confirme para apagar seus dados'))) return;
+    await removerEventosDaAgenda(db).catch(() => {});
+    await apagarDados(db);
+    // o que fica fora do banco também vai embora: fila de notificações, PINs e registro de acessos
+    if (!disfarce) {
+      LeitorNotificacoes?.limpar();
+      await removerPin('app');
+      await limparAcessos();
+      await zerarTrava();
+    }
+    apagarFotoPerfil(foto);
+    setFoto(null);
+    setBloqueio(false);
+    setOcultarValores(false);
+    setNome('');
+    router.replace('/boas-vindas');
   }
 
   function salvarNome() {
@@ -408,12 +399,38 @@ export default function TelaAjustes() {
       <Opcao icone="shield-check-outline" texto="Privacidade" detalhe="Seus dados ficam só neste celular e fora do backup automático do Android" />
 
       <View style={{ marginTop: espaco.lg }}>
-        <Opcao icone="logout" texto="Sair" detalhe="Volta para a tela de boas-vindas" perigo onPress={sair} />
+        <Opcao icone="logout" texto="Sair" detalhe="Seus lançamentos continuam guardados aqui" perigo onPress={() => setFolha('sair')} />
       </View>
+      <Tocavel onPress={() => setFolha('apagar')} style={{ alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 16, marginTop: espaco.sm }}>
+        <Texto variante="legenda" cor={c.despesa}>
+          Apagar todos os dados deste celular
+        </Texto>
+      </Tocavel>
 
-      <Texto variante="legenda" style={{ textAlign: 'center', marginTop: espaco.md }}>
-        Merreca · v0.8
+      <Texto variante="legenda" style={{ textAlign: 'center', marginTop: espaco.sm }}>
+        Merreca · v{Constants.expoConfig?.version ?? ''}
       </Texto>
+
+      <Folha
+        visivel={folha === 'sair'}
+        onFechar={() => setFolha(null)}
+        icone="logout"
+        topo={<Avatar tamanho={72} />}
+        titulo={nome ? `Até logo, ${nome.split(' ')[0]}!` : 'Sair do Merreca?'}
+        texto={bloqueio ? 'Seus lançamentos continuam guardados. Para voltar, entre com sua digital ou PIN.' : 'Seus lançamentos continuam guardados. Dica: ligue o bloqueio em Segurança para entrar com digital ou PIN.'}
+        principal={{ texto: 'Sair', icone: 'logout', onPress: sair }}
+        secundaria={{ texto: 'Ficar', onPress: () => setFolha(null) }}
+      />
+      <Folha
+        visivel={folha === 'apagar'}
+        onFechar={() => setFolha(null)}
+        icone="trash-can-outline"
+        cor={c.despesa}
+        titulo="Apagar tudo?"
+        texto="Transações, contas, limites, agenda, PIN e foto saem deste celular. Não dá para desfazer: faça um backup antes, se quiser guardar."
+        principal={{ texto: 'Apagar tudo', icone: 'trash-can-outline', perigo: true, onPress: apagarTudo }}
+        secundaria={{ texto: 'Cancelar', onPress: () => setFolha(null) }}
+      />
     </ScrollView>
   );
 }

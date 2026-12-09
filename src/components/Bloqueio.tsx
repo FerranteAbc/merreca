@@ -13,6 +13,8 @@ import { copiarFotoParaDisfarce } from '../utils/fotoPerfil';
 import { Logo } from './Logo';
 import { Texto } from './Texto';
 import { Botao, Icone } from './ui';
+import { Avatar } from './Avatar';
+import { abrirSessao, ouvirSessao, sessaoEncerrada } from '../seguranca/sessao';
 
 const TEMPO_FORA_MS = 15_000; // volta a bloquear se ficar 15s fora do app
 
@@ -41,6 +43,15 @@ export function Bloqueio() {
   const [temBio, setTemBio] = useState(false);
   const conferindo = useRef(false);
   const temPinRef = useRef(false);
+  // depois de "Sair": a tela de entrar fica até a pessoa entrar de novo (mesmo sem bloqueio ligado)
+  const [encerrada, setEncerrada] = useState(false);
+  useEffect(() => {
+    sessaoEncerrada(db).then(setEncerrada).catch(() => {});
+    return ouvirSessao((fechada) => {
+      setEncerrada(fechada);
+      if (fechada) setTravado(true);
+    });
+  }, [db]);
 
   const liberar = useCallback(
     (comoReal: boolean) => {
@@ -48,8 +59,9 @@ export function Bloqueio() {
       if (comoReal && disfarce) sairDisfarce();
       else setTravado(false);
       setPin('');
+      abrirSessao(db).catch(() => {});
     },
-    [disfarce, sairDisfarce],
+    [disfarce, sairDisfarce, db],
   );
 
   const desbloquear = useCallback(async () => {
@@ -81,7 +93,7 @@ export function Bloqueio() {
     return () => sub.remove();
   }, [bloqueio]);
 
-  const mostrar = travado && bloqueio; // se o bloqueio for desligado, some na hora
+  const mostrar = (travado && bloqueio) || encerrada; // se o bloqueio for desligado, some na hora
 
   useEffect(() => {
     if (!mostrar) return;
@@ -92,9 +104,10 @@ export function Bloqueio() {
       setEspera(await esperaRestante());
       const bio = await biometriaDisponivel();
       setTemBio(bio);
-      if (bio) desbloquear();
+      // sem bloqueio ligado, a tela de entrar espera o toque em "Entrar"
+      if (bio && bloqueio) desbloquear();
     })();
-  }, [mostrar, desbloquear]);
+  }, [mostrar, desbloquear, bloqueio]);
 
   // contagem regressiva da espera depois de muitos erros
   useEffect(() => {
@@ -141,21 +154,21 @@ export function Bloqueio() {
   }
 
   if (!mostrar) return null;
-  const comPin = tamanhos.length > 0;
+  const comPin = bloqueio && tamanhos.length > 0;
   return (
     // Modal: é uma janela própria, que fica por cima até das janelas que estavam abertas
     // (foto do comprovante, pagar fatura...). Um View comum ficaria por baixo delas.
     <Modal visible animationType="fade" transparent={false} statusBarTranslucent navigationBarTranslucent onRequestClose={() => {}}>
     <Animated.View entering={FadeIn.duration(150)} exiting={FadeOut.duration(250)} style={[StyleSheet.absoluteFill, estilos.fundo]}>
-      <Logo tamanho={comPin ? 64 : 84} />
-      <View style={[estilos.cadeado, { backgroundColor: c.card }]}>
+      {encerrada ? <Avatar tamanho={comPin ? 84 : 104} /> : <Logo tamanho={comPin ? 64 : 84} />}
+      <View style={[estilos.cadeado, { backgroundColor: c.card }, encerrada && { marginLeft: comPin ? 74 : 88 }]}>
         <Icone nome="lock" size={16} color={c.destaque} />
       </View>
       <Texto variante="titulo" cor="#F4F5F2" style={{ marginTop: espaco.md }}>
-        Olá, {nome}
+        {encerrada ? `Bem-vindo de volta, ${nome.split(' ')[0]}` : `Olá, ${nome}`}
       </Texto>
       <Texto variante="corpo" cor="#9A9CA3" style={{ marginTop: 6, marginBottom: espaco.lg }}>
-        {espera > 0 ? `Muitas tentativas. Tente em ${Math.ceil(espera / 1000)} s` : comPin ? 'Digite seu PIN' : 'Seus dados estão protegidos.'}
+        {espera > 0 ? `Muitas tentativas. Tente em ${Math.ceil(espera / 1000)} s` : comPin ? 'Digite seu PIN' : bloqueio ? 'Seus dados estão protegidos.' : 'Seus lançamentos estão aqui, guardadinhos.'}
       </Texto>
       {comPin ? (
         <View style={{ width: '100%', paddingHorizontal: espaco.xl }}>
@@ -173,7 +186,11 @@ export function Bloqueio() {
         </View>
       ) : (
         <View style={{ width: '100%', paddingHorizontal: espaco.xl }}>
-          <Botao texto="Desbloquear" icone="fingerprint" onPress={desbloquear} />
+          {bloqueio ? (
+            <Botao texto={encerrada ? 'Entrar' : 'Desbloquear'} icone="fingerprint" onPress={desbloquear} />
+          ) : (
+            <Botao texto="Entrar" icone="login" onPress={() => liberar(true)} />
+          )}
         </View>
       )}
     </Animated.View>

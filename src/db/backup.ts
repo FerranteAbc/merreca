@@ -23,13 +23,28 @@ const TABELAS = [
   'dividas',
   'patrimonio',
   'patrimonio_historico',
+  'agenda',
   'ajustes',
 ] as const;
 
 const PARAMS_SCRYPT = { N: 2 ** 15, r: 8, p: 1, dkLen: 32 };
 
 /** Ajustes que pertencem a este celular e não vêm do backup (um backup antigo não desliga o bloqueio). */
-const AJUSTES_DO_APARELHO = ['bloqueio', 'bloquearPrints', 'fotoPerfil', 'convidouLeitor', 'leitorAutomatico', 'importadosBanco', 'alertasLidos'];
+const AJUSTES_DO_APARELHO = [
+  'bloqueio',
+  'bloquearPrints',
+  'fotoPerfil',
+  'convidouLeitor',
+  'leitorAutomatico',
+  'importadosBanco',
+  'alertasLidos',
+  // agenda do celular: os ids de eventos só valem neste aparelho
+  'agendaSincronizar',
+  'agendaCalendario',
+  'agendaCalendarioNome',
+  'agendaEventos',
+  'agendaLerCelular',
+];
 const FORMATO = 'minhas-despesas-backup'; // identificador interno do formato: não mudar, senão backups antigos deixam de abrir
 const VERSAO = 1;
 

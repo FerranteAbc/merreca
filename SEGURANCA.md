@@ -64,6 +64,14 @@ O app **não tem servidor nem faz chamadas de rede**: não há API, conta, login
   - Lembretes de conta não mostram o valor na tela bloqueada quando "ocultar valores" está ligado.
   - "Sair e apagar" também limpa PINs, registro de acessos, trava e a fila do leitor.
 
+- **Agenda do celular (1.8):**
+  - A permissão de agenda é pedida só quando você liga a sincronização.
+  - O app grava apenas na agenda que você escolher e marca os eventos que cria ("Criado pelo Merreca"). Ele só apaga eventos que ele mesmo criou, pelo id guardado no aparelho (fora do backup).
+  - A leitura procura só eventos com cara de conta (boleto, fatura, vencimento...) e não guarda o resto.
+  - Com "ocultar valores" ligado, o valor não vai para a agenda.
+  - No modo disfarce nada é sincronizado.
+  - Apagar os dados também tira da agenda os lembretes futuros.
+
 ### Riscos residuais (aceitos)
 
 - A fila do leitor de notificações fica em `SharedPreferences` sem cifra até o app abrir. Ela guarda apenas o texto das notificações de banco, dentro da área privada do app, e é apagada ao importar.

@@ -9,6 +9,8 @@ export type CompraLida = {
   credito: boolean; // compra no cartão de crédito
   /** Não lança sozinho: espera você conferir (boleto que chegou, valor muito alto). */
   confirmar?: boolean;
+  /** boleto novo (DDA): vai para a Agenda, com o vencimento quando o aviso diz */
+  boleto?: { vencimento: string | null };
 };
 
 /** Acima disso nada é lançado sem você conferir: um aviso mal lido não vira um gasto absurdo. */
@@ -83,5 +85,17 @@ function lerBoletoNovo(titulo: string, texto: string, completo: string): CompraL
   const antes = texto.match(/^\s*(.+?)\s*[-–:]\s*R\$/);
   const depois = completo.match(/boleto\s+(?:de|do|da)\s+(?!R\$)(.+?)(?=\s+(?:no valor|de R\$|vence|com vencimento)|[.\n]|$)/i);
   const quem = limparNome((antes?.[1] ?? depois?.[1] ?? '').replace(/^(?:voce tem um novo boleto|novo boleto)\s*/i, ''));
-  return { tipo: 'despesa', valorCentavos, estabelecimento: quem ? `Boleto ${quem}` : 'Boleto', credito: false, confirmar: true };
+  return { tipo: 'despesa', valorCentavos, estabelecimento: quem ? `Boleto ${quem}` : 'Boleto', credito: false, confirmar: true, boleto: { vencimento: vencimentoNoTexto(completo) } };
+}
+
+/** "vence em 15/12", "vencimento: 15/12/2026" -> "2026-12-15" (ano que vem se a data já passou). */
+export function vencimentoNoTexto(texto: string, hoje = new Date()): string | null {
+  const m = texto.match(/venc\w*\s*(?:em|:|dia)?\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/i);
+  if (!m) return null;
+  const d = Number(m[1]);
+  const mes = Number(m[2]);
+  if (d < 1 || d > 31 || mes < 1 || mes > 12) return null;
+  let ano = m[3] ? Number(m[3].length === 2 ? `20${m[3]}` : m[3]) : hoje.getFullYear();
+  if (!m[3] && new Date(ano, mes - 1, d) < new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 30)) ano++;
+  return `${ano}-${String(mes).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }

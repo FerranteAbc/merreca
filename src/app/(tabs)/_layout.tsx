@@ -4,14 +4,15 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { mostrarToast } from '../../components/Toast';
 import { gerarRecorrentes } from '../../db/extras';
-import { avisarLancamentosNoCelular, reagendarAvisos } from '../../utils/notificacoes';
+import { avisarLancamentosNoCelular, avisarParaConfirmar, pedirPermissao, reagendarAvisos } from '../../utils/notificacoes';
+import { sincronizarAgenda } from '../../utils/agendaCelular';
 import * as Notifications from 'expo-notifications';
 import { avisarMudancaDeDados } from '../../utils/recarregar';
 import { limparComprovantesOrfaos } from '../../utils/comprovante';
 import { registrarFotoDoMes, resumoPatrimonio } from '../../db/patrimonio';
 import { importarPendentes } from '../../db/importarNotificacoes';
 import { LeitorNotificacoes } from '../../../modules/leitor-notificacoes';
-import { obterAjustes } from '../../db/banco';
+import { definirAjuste, obterAjustes } from '../../db/banco';
 import { useModo } from '../../seguranca/modo';
 import { Tabs } from 'expo-router/tabs';
 import { BarraAbas } from '../../components/BarraAbas';
@@ -37,7 +38,15 @@ export default function TabsLayout() {
         const n = await gerarRecorrentes(db);
         if (n > 0) mostrarToast(n === 1 ? '1 gasto fixo lançado' : `${n} gastos fixos lançados`);
         // compras lidas das notificações dos bancos (nunca no modo disfarce)
-        const lidas = disfarce ? [] : await importarPendentes(db).catch(() => []);
+        const r = disfarce ? null : await importarPendentes(db).catch(() => null);
+        const lidas = r?.feitos ?? [];
+        if (r?.boletos.length) {
+          mostrarToast(r.boletos.length === 1 ? `${r.boletos[0].titulo} anotado na Agenda` : `${r.boletos.length} boletos anotados na Agenda`);
+          avisarParaConfirmar(db, r.boletos.map((b) => ({ descricao: b.titulo, valor: b.valor })));
+        }
+        // agenda do celular (Google Agenda): escreve vencimentos e lê boletos anotados lá
+        const daAgenda = disfarce ? 0 : await sincronizarAgenda(db);
+        if (daAgenda) mostrarToast(daAgenda === 1 ? '1 conta da sua agenda entrou na Agenda do app' : `${daAgenda} contas da sua agenda entraram no app`);
         if (lidas.length)
           mostrarToast(
             lidas.length === 1
@@ -45,7 +54,7 @@ export default function TabsLayout() {
               : `${lidas.length} lançamentos dos bancos adicionados`,
           );
         if (lidas.length) avisarLancamentosNoCelular(db, lidas);
-        if (n > 0 || lidas.length) avisarMudancaDeDados(); // atualiza início, extrato e fatura na hora
+        if (n > 0 || lidas.length || r?.boletos.length || daAgenda) avisarMudancaDeDados(); // atualiza início, extrato e fatura na hora
       } catch {
         // tenta de novo na próxima vez que o app voltar para a frente
       } finally {
@@ -54,12 +63,15 @@ export default function TabsLayout() {
     };
     lancar();
     reagendarAvisos(db);
-    // convite único para ligar a leitura das notificações (só no APK, fora do disfarce)
-    if (!disfarce && LeitorNotificacoes && !LeitorNotificacoes.temPermissao()) {
-      obterAjustes(db).then((a) => {
-        if (a.convidouLeitor !== '1') setTimeout(() => router.push('/permissao-leitor'), 1200);
-      });
-    }
+    // pedidos únicos de permissão: primeiro os avisos do celular (janela do Android),
+    // depois o convite para ler as notificações dos bancos (só no APK, fora do disfarce)
+    obterAjustes(db).then(async (a) => {
+      if (a.pediuAvisos !== '1') {
+        await definirAjuste(db, 'pediuAvisos', '1');
+        if (await pedirPermissao()) reagendarAvisos(db);
+      }
+      if (!disfarce && LeitorNotificacoes && !LeitorNotificacoes.temPermissao() && a.convidouLeitor !== '1') setTimeout(() => router.push('/permissao-leitor'), 900);
+    });
     limparComprovantesOrfaos(db, disfarce).catch(() => {});
     // uma foto do patrimônio por mês, para o gráfico de evolução
     resumoPatrimonio(db).then((r) => (r.ativos || r.passivos ? registrarFotoDoMes(db, r.liquido) : undefined)).catch(() => {});

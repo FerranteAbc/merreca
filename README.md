@@ -90,6 +90,25 @@ O build é feito na nuvem da Expo (EAS Build), de graça. Não precisa de Androi
 - Permissões desnecessárias bloqueadas (microfone, armazenamento externo, sobreposição de tela)
 - Ícone e nome próprios na tela do celular
 
+## Novidades da versão 1.8
+
+- **Agenda:** um calendário com tudo que vence no mês, colorido por tipo: boletos, faturas, gastos fixos, lembretes e viagens.
+  - Tocar em "Paguei" lança o gasto e risca o item; segurar o item desfaz o pagamento.
+  - A Agenda mostra quanto falta pagar no mês e o que ficou atrasado.
+  - Lembrete no celular na véspera e no dia, às 9h.
+- **Google Agenda:** os vencimentos vão para a agenda da sua conta Google pelo calendário do Android, sem login e sem API.
+  - Aviso na véspera e no dia; quando você paga, o evento some da agenda.
+  - O caminho inverso também funciona: eventos como "Pagar boleto Midway R$ 60", anotados por você ou por um assistente, entram no app sem repetir o que já existe.
+- **Boleto do banco vai para a Agenda:** "Você tem um novo boleto" vira um item da Agenda, com o vencimento quando o aviso informa.
+- **Boas-vindas nova:**
+  - apresentação em histórias animadas: resumo, bancos em órbita, agenda e segurança;
+  - depois, um passo de cada vez: nome, tratamento, saldo e avisos;
+  - a permissão de notificações é pedida na hora, pela janela do Android;
+  - "Tenho backup" restaura direto na primeira tela.
+- **Sair:** só fecha a sessão; nada é apagado.
+  - Você cai na tela de entrar ("Bem-vindo de volta, Pedro") e entra com digital ou PIN, se o bloqueio estiver ligado. Nome e saldo só são perguntados no primeiro acesso.
+  - "Apagar todos os dados" virou uma opção separada, e as duas confirmações ganharam o visual do app.
+
 ## Novidades da versão 1.7.3
 
 - **Lança sem abrir o app:** quando chega a notificação do banco, o serviço nativo acorda o app em segundo plano, sem abrir nenhuma tela. A compra é lançada na hora e o aviso "E aí, parceiro..." chega em seguida.
