@@ -93,7 +93,7 @@ export type Orcamento = {
 // PRAGMA user_version guarda em que versão o banco está. Cada bloco "if (versao < N)"
 // roda uma vez só, então quem já tem dados não perde nada ao atualizar o app.
 
-export const VERSAO_ATUAL = 10;
+export const VERSAO_ATUAL = 11;
 
 export async function migrarBanco(db: SQLiteDatabase) {
   await db.execAsync('PRAGMA foreign_keys = ON;');
@@ -378,6 +378,19 @@ export async function migrarBanco(db: SQLiteDatabase) {
         CREATE INDEX IF NOT EXISTS idx_agenda_data ON agenda(data);
         CREATE UNIQUE INDEX IF NOT EXISTS idx_agenda_origem ON agenda(origem, origem_id) WHERE origem_id IS NOT NULL;
         PRAGMA user_version = 10;
+      `);
+    });
+  }
+
+  if (versao < 11) {
+    // v1.10: telefone de quem te deve (escolhido nos contatos), para cobrar no WhatsApp
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS pessoas (
+          nome     TEXT PRIMARY KEY COLLATE NOCASE,
+          telefone TEXT
+        );
+        PRAGMA user_version = 11;
       `);
     });
   }
@@ -672,6 +685,7 @@ export async function apagarDados(db: SQLiteDatabase) {
       DELETE FROM patrimonio;
       DELETE FROM patrimonio_historico;
       DELETE FROM agenda;
+      DELETE FROM pessoas;
       UPDATE contas SET saldo_inicial_centavos = 0;
       DELETE FROM ajustes WHERE chave IN ('nome', 'bloqueio', 'ocultarValores', 'fotoPerfil', 'alertasLidos', 'importadosBanco', 'convidouLeitor', 'tratamento', 'leitorAutomatico', 'avisoRetrospectiva', 'agendaSincronizar', 'agendaCalendario', 'agendaCalendarioNome', 'agendaEventos', 'agendaLerCelular', 'avisadasConfirmar', 'limpouCotacao', 'conquistas', 'moldura', 'testador', 'sessaoEncerrada', 'pediuAvisos');
     `);

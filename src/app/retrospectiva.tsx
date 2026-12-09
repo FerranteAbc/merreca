@@ -1,23 +1,42 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useState } from 'react';
-import { ScrollView, Share, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import { useCallback, useEffect, useState } from 'react';
+import { Pressable, Share, useWindowDimensions, View } from 'react-native';
+import Animated, { cancelAnimation, Easing, FadeIn, FadeInDown, FadeInUp, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Texto } from '../components/Texto';
 import { Tocavel } from '../components/Tocavel';
 import { Botao, Icone } from '../components/ui';
 import { gerarRetrospectiva, type Retrospectiva } from '../db/retrospectiva';
-import { espaco, useTema } from '../tema';
-import { FUNDOS } from '../tema/fundos';
+import { espaco, fonte, useTema } from '../tema';
 import { formatarData, formatarReais, nomeDoMes } from '../utils/formato';
 
 const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
-const GRADIENTES = FUNDOS.filter((f) => f.cores).map((f) => f.cores!) as [string, string, ...string[]][];
+/** Cada história tem uma cor forte, com formas de outra cor se mexendo atrás. */
+const PALETA: { fundo: string; forma: string; texto: string }[] = [
+  { fundo: '#7B2FF7', forma: '#C6F24E', texto: '#FFFFFF' },
+  { fundo: '#C6F24E', forma: '#7B2FF7', texto: '#0B0B0D' },
+  { fundo: '#FF4FA3', forma: '#FFD23F', texto: '#FFFFFF' },
+  { fundo: '#00C2FF', forma: '#1A1464', texto: '#0B0B0D' },
+  { fundo: '#FF7A1A', forma: '#2E0C05', texto: '#FFFFFF' },
+  { fundo: '#1A1464', forma: '#FF4FA3', texto: '#FFFFFF' },
+  { fundo: '#FFD23F', forma: '#E11D48', texto: '#0B0B0D' },
+  { fundo: '#22B585', forma: '#0B0B0D', texto: '#FFFFFF' },
+  { fundo: '#E11D48', forma: '#FFD23F', texto: '#FFFFFF' },
+];
+const DURACAO = 6500;
 
-type Slide = { rotulo: string; titulo: string; destaque?: string; detalhe?: string; icone: string };
+type Slide = {
+  rotulo: string;
+  titulo: string;
+  destaque?: string;
+  detalhe?: string;
+  icone: string;
+  /** número que sobe contando no lugar do destaque */
+  numero?: number;
+  formato?: 'reais' | 'inteiro' | 'vezes';
+};
 
 /** "novembro" a partir de "2026-11" */
 const nomeMesSo = (m: string) => nomeDoMes(m).split(' ')[0];
@@ -37,12 +56,14 @@ function montarSlides(r: Retrospectiva, nome: string): Slide[] {
       detalhe: 'Deslize para o lado →',
     },
   ];
-  s.push({ rotulo: 'Organização', titulo: 'Você registrou', destaque: `${r.registros}`, detalhe: r.registros === 1 ? 'movimentação' : 'movimentações no app', icone: 'notebook-check-outline' });
+  s.push({ rotulo: 'Organização', titulo: 'Você registrou', destaque: `${r.registros}`, numero: r.registros, formato: 'inteiro', detalhe: r.registros === 1 ? 'movimentação' : 'movimentações no app', icone: 'notebook-check-outline' });
   const saldo = r.recebido - r.gasto;
   s.push({
     rotulo: doMes ? 'O mês todo' : 'O ano todo',
     titulo: `Entraram ${formatarReais(r.recebido)} e saíram`,
     destaque: formatarReais(r.gasto),
+    numero: r.gasto,
+    formato: 'reais',
     detalhe: saldo >= 0 ? `Sobraram ${formatarReais(saldo)}. Mandou bem!` : `Faltaram ${formatarReais(-saldo)}. Dá para ajustar em ${doMes ? proximoMes(r.mes!) : r.ano + 1}.`,
     icone: 'cash-multiple',
   });
@@ -57,16 +78,16 @@ function montarSlides(r: Retrospectiva, nome: string): Slide[] {
     );
   }
   if (r.servicoFavorito) {
-    s.push({ rotulo: 'Seu favorito', titulo: `Você usou ${r.servicoFavorito.nome}`, destaque: `${r.servicoFavorito.vezes}x`, detalhe: `Total de ${formatarReais(r.servicoFavorito.total)}`, icone: 'heart-outline' });
+    s.push({ rotulo: 'Seu favorito', titulo: `Você usou ${r.servicoFavorito.nome}`, destaque: `${r.servicoFavorito.vezes}x`, numero: r.servicoFavorito.vezes, formato: 'vezes', detalhe: `Total de ${formatarReais(r.servicoFavorito.total)}`, icone: 'heart-outline' });
   }
   if (r.maiorGasto) {
-    s.push({ rotulo: 'Maior gasto', titulo: r.maiorGasto.descricao, destaque: formatarReais(r.maiorGasto.total), detalhe: `em ${formatarData(r.maiorGasto.data)}`, icone: 'trophy-outline' });
+    s.push({ rotulo: 'Maior gasto', titulo: r.maiorGasto.descricao, destaque: formatarReais(r.maiorGasto.total), numero: r.maiorGasto.total, formato: 'reais', detalhe: `em ${formatarData(r.maiorGasto.data)}`, icone: 'trophy-outline' });
   }
   if (r.diaDaSemana) {
     s.push({ rotulo: 'Dia perigoso', titulo: 'O dia em que você mais gasta é', destaque: DIAS[r.diaDaSemana.dia], detalhe: 'Fica de olho nele 👀', icone: 'calendar-week' });
   }
   if (r.guardadoCaixinhas > 0) {
-    s.push({ rotulo: 'Caixinhas', titulo: 'Você guardou', destaque: formatarReais(r.guardadoCaixinhas), detalhe: 'para os seus objetivos', icone: 'piggy-bank-outline' });
+    s.push({ rotulo: 'Caixinhas', titulo: 'Você guardou', destaque: formatarReais(r.guardadoCaixinhas), numero: r.guardadoCaixinhas, formato: 'reais', detalhe: 'para os seus objetivos', icone: 'piggy-bank-outline' });
   }
   const proximo = doMes ? proximoMes(r.mes!) : `${r.ano + 1}`;
   s.push({ rotulo: proximo, titulo: `Bora fazer ${proximo} ainda melhor?`, detalhe: 'Defina limites e caixinhas na aba Planejar.', icone: 'rocket-launch-outline' });
@@ -77,20 +98,39 @@ export default function TelaRetrospectiva() {
   const db = useSQLiteContext();
   const { c, nome } = useTema();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
   const params = useLocalSearchParams<{ ano?: string; mes?: string }>();
   const mes = params.mes && /^\d{4}-\d{2}$/.test(params.mes) ? params.mes : null;
   const ano = mes ? Number(mes.slice(0, 4)) : params.ano ? Number(params.ano) : new Date().getFullYear();
   const [slides, setSlides] = useState<Slide[]>([]);
   const [atual, setAtual] = useState(0);
+  const [pausado, setPausado] = useState(false);
   const [dados, setDados] = useState<Retrospectiva | null>(null);
+  const progresso = useSharedValue(0);
 
   useEffect(() => {
     gerarRetrospectiva(db, ano, mes).then((r) => {
       setDados(r);
-      setSlides(montarSlides(r, nome));
+      setSlides(montarSlides(r, nome.split(' ')[0]));
     });
   }, [db, ano, mes, nome]);
+
+  const ir = useCallback((n: number) => setAtual((x) => Math.max(0, Math.min(slides.length - 1, x + n))), [slides.length]);
+
+  // cada história anda sozinha; segurar pausa (como nos stories)
+  useEffect(() => {
+    progresso.set(0);
+  }, [atual, progresso]);
+  useEffect(() => {
+    if (!slides.length || pausado || atual === slides.length - 1) {
+      cancelAnimation(progresso);
+      if (atual === slides.length - 1) progresso.set(1);
+      return;
+    }
+    const falta = DURACAO * (1 - progresso.get());
+    progresso.set(withTiming(1, { duration: falta, easing: Easing.linear }));
+    const t = setTimeout(() => ir(1), falta);
+    return () => clearTimeout(t);
+  }, [atual, pausado, slides.length, progresso, ir]);
 
   function compartilhar() {
     if (!dados) return;
@@ -115,65 +155,152 @@ export default function TelaRetrospectiva() {
       </View>
     );
   }
+  const s = slides[atual];
+  const cor = PALETA[atual % PALETA.length];
+  const ultimo = atual === slides.length - 1;
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <StatusBar style="light" />
-      <ScrollView
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        onMomentumScrollEnd={(e) => setAtual(Math.round(e.nativeEvent.contentOffset.x / width))}
-      >
-        {slides.map((s, i) => (
-          <LinearGradient key={i} colors={GRADIENTES[i % GRADIENTES.length]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width, height, justifyContent: 'center', padding: espaco.xl }}>
-            <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.35)' }} />
-            {/* key muda quando o slide aparece, para a animação rodar de novo */}
-            <View key={atual === i ? 'visivel' : 'oculto'}>
-              <Animated.View entering={FadeIn.duration(400)}>
-                <Icone nome={s.icone} size={56} color="#fff" />
-              </Animated.View>
-              <Animated.View entering={FadeInDown.delay(100).duration(450)}>
-                <Texto variante="rotulo" cor="rgba(255,255,255,0.8)" style={{ marginTop: espaco.lg, textTransform: 'uppercase', letterSpacing: 1.5 }}>
-                  {s.rotulo}
-                </Texto>
-                <Texto variante="titulo" cor="#fff" style={{ marginTop: espaco.sm, fontSize: 28, lineHeight: 34 }}>
-                  {s.titulo}
-                </Texto>
-              </Animated.View>
-              {s.destaque && (
-                <Animated.View entering={FadeInDown.delay(300).duration(500)}>
-                  <Texto variante="destaque" cor="#fff" style={{ fontSize: 52, lineHeight: 60, marginTop: espaco.md, textTransform: 'capitalize' }} adjustsFontSizeToFit numberOfLines={2}>
+    <View style={{ flex: 1, backgroundColor: cor.fundo }}>
+      <StatusBar style={cor.texto === '#FFFFFF' ? 'light' : 'dark'} />
+      {s && (
+        <Animated.View key={atual} entering={FadeIn.duration(350)} style={{ flex: 1, backgroundColor: cor.fundo }}>
+          <Formas cor={cor.forma} semente={atual} />
+          <View style={{ flex: 1, justifyContent: 'center', padding: espaco.xl, paddingTop: insets.top + 60 }}>
+            <Animated.View entering={ZoomIn.duration(450).easing(Easing.out(Easing.back(1.4)))} style={{ width: 76, height: 76, borderRadius: 24, backgroundColor: cor.forma, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-8deg' }] }}>
+              <Icone nome={s.icone} size={42} color={cor.fundo} />
+            </Animated.View>
+            <Animated.View entering={FadeInDown.delay(150).duration(420)}>
+              <Texto variante="rotulo" cor={cor.texto} style={{ marginTop: espaco.lg, textTransform: 'uppercase', letterSpacing: 2, opacity: 0.8, fontFamily: fonte.negrito }}>
+                {s.rotulo}
+              </Texto>
+            </Animated.View>
+            {/* título entra palavra por palavra */}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: espaco.sm }}>
+              {s.titulo.split(' ').map((p, k) => (
+                <Animated.View key={k} entering={FadeInUp.delay(250 + k * 70).duration(380)}>
+                  <Texto variante="titulo" cor={cor.texto} style={{ fontSize: 30, lineHeight: 36 }}>
+                    {p}{' '}
+                  </Texto>
+                </Animated.View>
+              ))}
+            </View>
+            {s.destaque && (
+              <Animated.View entering={FadeInDown.delay(400 + s.titulo.split(' ').length * 70).duration(500)} style={{ marginTop: espaco.md }}>
+                {s.numero !== undefined ? (
+                  <Contador valor={s.numero} formato={s.formato ?? 'inteiro'} cor={cor.texto} atraso={500 + s.titulo.split(' ').length * 70} />
+                ) : (
+                  <Texto variante="destaque" cor={cor.texto} style={{ fontSize: 58, lineHeight: 64, textTransform: 'capitalize', letterSpacing: -1.5 }} adjustsFontSizeToFit numberOfLines={2}>
                     {s.destaque}
                   </Texto>
-                </Animated.View>
-              )}
-              {s.detalhe && (
-                <Animated.View entering={FadeInDown.delay(500).duration(450)}>
-                  <Texto variante="corpo" cor="rgba(255,255,255,0.9)" style={{ marginTop: espaco.md, fontSize: 17, lineHeight: 24 }}>
-                    {s.detalhe}
-                  </Texto>
-                </Animated.View>
-              )}
-              {i === slides.length - 1 && (
-                <Animated.View entering={FadeInDown.delay(700).duration(400)} style={{ marginTop: espaco.lg }}>
-                  <Botao texto="Compartilhar (sem valores)" icone="share-variant" onPress={compartilhar} />
-                </Animated.View>
-              )}
-            </View>
-          </LinearGradient>
-        ))}
-      </ScrollView>
+                )}
+              </Animated.View>
+            )}
+            {s.detalhe && (
+              <Animated.View entering={FadeInDown.delay(900).duration(450)} style={{ marginTop: espaco.md, alignSelf: 'flex-start', backgroundColor: cor.forma, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16, transform: [{ rotate: '-1.5deg' }] }}>
+                <Texto variante="corpo" cor={cor.fundo} style={{ fontSize: 16, lineHeight: 22, fontFamily: fonte.semi }}>
+                  {s.detalhe}
+                </Texto>
+              </Animated.View>
+            )}
+          </View>
+        </Animated.View>
+      )}
 
-      {/* barrinhas de progresso no topo, estilo stories */}
+      {/* toque à esquerda volta, à direita avança; segurar pausa */}
+      <View style={{ position: 'absolute', top: insets.top + 70, left: 0, right: 0, bottom: ultimo ? 160 : 0, flexDirection: 'row' }}>
+        <Pressable style={{ flex: 1 }} onPress={() => ir(-1)} onLongPress={() => setPausado(true)} onPressOut={() => setPausado(false)} accessibilityLabel="Voltar" />
+        <Pressable style={{ flex: 2 }} onPress={() => ir(1)} onLongPress={() => setPausado(true)} onPressOut={() => setPausado(false)} accessibilityLabel="Avançar" />
+      </View>
+
+      {ultimo && (
+        <Animated.View entering={FadeInDown.delay(1000).duration(400)} style={{ position: 'absolute', left: espaco.lg, right: espaco.lg, bottom: insets.bottom + espaco.lg, gap: espaco.sm }}>
+          <Tocavel vibrar onPress={compartilhar} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', height: 56, borderRadius: 28, backgroundColor: cor.texto }}>
+            <Icone nome="share-variant" size={20} color={cor.fundo} />
+            <Texto variante="subtitulo" cor={cor.fundo}>
+              Compartilhar (sem valores)
+            </Texto>
+          </Tocavel>
+          <Tocavel onPress={() => setAtual(0)} style={{ alignSelf: 'center', padding: 8 }}>
+            <Texto variante="forte" cor={cor.texto}>
+              Ver de novo
+            </Texto>
+          </Tocavel>
+        </Animated.View>
+      )}
+
+      {/* barrinhas no topo: a atual enche com o tempo */}
       <View style={{ position: 'absolute', top: insets.top + 8, left: espaco.md, right: espaco.md, flexDirection: 'row', gap: 4 }}>
         {slides.map((_, i) => (
-          <View key={i} style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: i <= atual ? '#fff' : 'rgba(255,255,255,0.35)' }} />
+          <Barra key={i} estado={i < atual ? 'cheia' : i === atual ? 'atual' : 'vazia'} progresso={progresso} cor={cor.texto} />
         ))}
       </View>
       <Tocavel onPress={() => router.back()} style={{ position: 'absolute', top: insets.top + 20, right: espaco.md, padding: 8 }} accessibilityLabel="Fechar">
-        <Icone nome="close" size={28} color="#fff" />
+        <Icone nome="close" size={28} color={cor.texto} />
       </Tocavel>
+    </View>
+  );
+}
+
+function Barra({ estado, progresso, cor }: { estado: 'cheia' | 'atual' | 'vazia'; progresso: { get(): number }; cor: string }) {
+  const estilo = useAnimatedStyle(() => ({ width: `${(estado === 'cheia' ? 1 : estado === 'atual' ? progresso.get() : 0) * 100}%` }));
+  return (
+    <View style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: cor + '40', overflow: 'hidden' }}>
+      <Animated.View style={[{ height: 3, backgroundColor: cor }, estilo]} />
+    </View>
+  );
+}
+
+/** Número que sobe até o valor final (como no "você ouviu X minutos"). */
+function Contador({ valor, formato, cor, atraso }: { valor: number; formato: 'reais' | 'inteiro' | 'vezes'; cor: string; atraso: number }) {
+  const [v, setV] = useState(0);
+  useEffect(() => {
+    let passo = 0;
+    let t: ReturnType<typeof setInterval> | undefined;
+    const ini = setTimeout(() => {
+      t = setInterval(() => {
+        passo++;
+        setV(Math.round(valor * (1 - Math.pow(1 - passo / 40, 3))));
+        if (passo >= 40 && t) clearInterval(t);
+      }, 30);
+    }, atraso);
+    return () => {
+      clearTimeout(ini);
+      if (t) clearInterval(t);
+    };
+  }, [valor, atraso]);
+  const texto = formato === 'reais' ? formatarReais(v) : formato === 'vezes' ? `${v}x` : `${v}`;
+  return (
+    <Texto variante="destaque" cor={cor} style={{ fontSize: 58, lineHeight: 64, letterSpacing: -1.5 }} adjustsFontSizeToFit numberOfLines={1}>
+      {texto}
+    </Texto>
+  );
+}
+
+/** Formas grandes que flutuam e giram atrás do texto. */
+function Formas({ cor, semente }: { cor: string; semente: number }) {
+  const { width, height } = useWindowDimensions();
+  const reduzir = useReducedMotion();
+  const t = useSharedValue(0);
+  useEffect(() => {
+    if (reduzir) return;
+    t.set(withRepeat(withTiming(1, { duration: 7000, easing: Easing.inOut(Easing.sin) }), -1, true));
+    return () => cancelAnimation(t);
+  }, [t, reduzir]);
+  const entrada = useSharedValue(0);
+  useEffect(() => {
+    entrada.set(withSequence(withTiming(0, { duration: 0 }), withDelay(50, withTiming(1, { duration: 900, easing: Easing.out(Easing.cubic) }))));
+  }, [entrada, semente]);
+  const a = useAnimatedStyle(() => ({ transform: [{ translateX: -40 + t.get() * 60 }, { translateY: t.get() * 40 }, { rotate: `${t.get() * 50}deg` }, { scale: entrada.get() }] }));
+  const b = useAnimatedStyle(() => ({ transform: [{ translateX: 30 - t.get() * 50 }, { translateY: -t.get() * 60 }, { rotate: `${-t.get() * 80}deg` }, { scale: entrada.get() }] }));
+  const d = useAnimatedStyle(() => ({ transform: [{ translateY: t.get() * 30 }, { rotate: `${t.get() * 120}deg` }, { scale: entrada.get() * (0.9 + t.get() * 0.2) }] }));
+  const tipo = semente % 3;
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' }}>
+      <Animated.View style={[{ position: 'absolute', top: height * 0.06, right: -width * 0.25, width: width * 0.8, height: width * 0.8, borderRadius: tipo === 0 ? width * 0.4 : width * 0.12, backgroundColor: cor, opacity: 0.32 }, a]} />
+      <Animated.View style={[{ position: 'absolute', bottom: -width * 0.2, left: -width * 0.25, width: width * 0.7, height: width * 0.7, borderRadius: tipo === 1 ? width * 0.35 : width * 0.08, borderWidth: 18, borderColor: cor, opacity: 0.3 }, b]} />
+      <Animated.View style={[{ position: 'absolute', bottom: height * 0.18, right: width * 0.08 }, d]}>
+        <Icone nome="star-four-points" size={70} color={cor + "99"} />
+      </Animated.View>
     </View>
   );
 }

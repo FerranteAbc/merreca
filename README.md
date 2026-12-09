@@ -90,6 +90,18 @@ O build é feito na nuvem da Expo (EAS Build), de graça. Não precisa de Androi
 - Permissões desnecessárias bloqueadas (microfone, armazenamento externo, sobreposição de tela)
 - Ícone e nome próprios na tela do celular
 
+## Novidades da versão 1.10
+
+- **Quem me deve com contatos:** escolha a pessoa direto dos contatos do celular.
+  - Com o número salvo, um toque em "Cobrar no WhatsApp" abre a conversa com a mensagem pronta (valor e o que foi).
+  - Sem número, "Mandar lembrete" usa o compartilhar do Android.
+  - O app guarda só o nome e o telefone de quem você escolher. A permissão de escrever nos contatos é bloqueada.
+- **Retrospectiva nova, no estilo "Wrapped":**
+  - histórias em cores fortes que andam sozinhas (segure para pausar, toque para pular);
+  - formas grandes flutuando, título que entra palavra por palavra e números que sobem contando;
+  - no fim, "Ver de novo" e compartilhar sem valores.
+- **Permissões:** a tela agora inclui Contatos.
+
 ## Novidades da versão 1.9
 
 - **Conquistas:** cuidar bem do dinheiro libera molduras para a foto, fundos e cores exclusivos.

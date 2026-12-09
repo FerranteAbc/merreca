@@ -1,14 +1,15 @@
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Contact, requestPermissionsAsync as pedirContatos } from 'expo-contacts';
+import { Alert, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Share, TextInput, View } from 'react-native';
 import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
 import { Texto } from '../components/Texto';
 import { Tocavel } from '../components/Tocavel';
 import { mostrarToast } from '../components/Toast';
 import { ValorAnimado } from '../components/ValorAnimado';
 import { Botao, Card, EstadoVazio, Icone, Segmentado, Separador } from '../components/ui';
-import { criarDivida, excluirDivida, listarDividas, receberDivida, type Divida } from '../db/extras';
+import { criarDivida, excluirDivida, listarDividas, mensagemDeCobranca, receberDivida, salvarTelefonePessoa, telefonesDasPessoas, type Divida } from '../db/extras';
 import { espaco, fonte, raio, useDinheiro, useTema } from '../tema';
 import { formatarData, textoParaCentavos } from '../utils/formato';
 
@@ -24,9 +25,12 @@ export default function TelaDividas() {
   const [pessoa, setPessoa] = useState('');
   const [valor, setValor] = useState('');
   const [descricao, setDescricao] = useState('');
+  const [telefone, setTelefone] = useState<string | null>(null);
+  const [telefones, setTelefones] = useState<Record<string, string>>({});
 
   const carregar = useCallback(() => {
     listarDividas(db, filtro === 'todas').then(setLista);
+    telefonesDasPessoas(db).then(setTelefones);
   }, [db, filtro]);
 
   useFocusEffect(
@@ -67,10 +71,38 @@ export default function TelaDividas() {
     ]);
   }
 
+  /** Abre os contatos do celular para escolher quem te deve. */
+  async function escolherContato() {
+    try {
+      if (!(await pedirContatos()).granted) return Alert.alert('Sem acesso aos contatos', 'Permita o acesso aos contatos em Ajustes > Permissões do app.');
+      const ct = await Contact.presentPicker();
+      if (!ct) return;
+      const nome = (await ct.getFullName()) || '';
+      const fones = await ct.getPhones();
+      if (nome) setPessoa(nome.slice(0, 40));
+      setTelefone(fones.find((f) => /cel|mobile/i.test(f.label ?? ''))?.number ?? fones[0]?.number ?? null);
+    } catch {
+      Alert.alert('Não deu para abrir os contatos');
+    }
+  }
+
+  /** Cobra pelo WhatsApp (se tiver o número) ou pelo que a pessoa preferir. */
+  async function cobrar(nome: string, pendente: number, itens: Divida[]) {
+    const msg = mensagemDeCobranca(nome, dinheiro(pendente), itens.filter((d) => !d.recebido).map((d) => d.descricao ?? ''));
+    const fone = telefones[nome.toLowerCase()];
+    if (fone) {
+      const ok = await Linking.openURL(`https://wa.me/${fone}?text=${encodeURIComponent(msg)}`).then(() => true).catch(() => false);
+      if (ok) return;
+    }
+    Share.share({ message: msg });
+  }
+
   async function salvarNova() {
     const centavos = textoParaCentavos(valor);
     if (!pessoa.trim() || centavos === null) return;
     await criarDivida(db, { pessoa, valorCentavos: centavos, descricao });
+    await salvarTelefonePessoa(db, pessoa, telefone);
+    setTelefone(null);
     setNovo(false);
     setPessoa('');
     setValor('');
@@ -126,6 +158,14 @@ export default function TelaDividas() {
                     </Texto>
                   )}
                 </View>
+                {p.pendente > 0 && (
+                  <Tocavel vibrar onPress={() => cobrar(p.nome, p.pendente, p.itens)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 10, marginBottom: 6, borderRadius: raio.total, backgroundColor: telefones[p.nome.toLowerCase()] ? '#25D36622' : c.fundo }}>
+                    <Icone nome={telefones[p.nome.toLowerCase()] ? 'whatsapp' : 'share-variant-outline'} size={18} color={telefones[p.nome.toLowerCase()] ? '#1DA851' : c.texto} />
+                    <Texto variante="legenda" cor={telefones[p.nome.toLowerCase()] ? '#1DA851' : c.texto} style={{ fontFamily: fonte.negrito }}>
+                      {telefones[p.nome.toLowerCase()] ? 'Cobrar no WhatsApp' : 'Mandar lembrete'}
+                    </Texto>
+                  </Tocavel>
+                )}
                 {p.itens.map((d) => (
                   <View key={d.id}>
                     <Separador />
@@ -176,7 +216,17 @@ export default function TelaDividas() {
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }} onPress={() => setNovo(false)}>
           <Pressable style={{ backgroundColor: c.card, borderTopLeftRadius: raio.lg, borderTopRightRadius: raio.lg, padding: espaco.lg, paddingBottom: espaco.xl }}>
             <Texto variante="subtitulo">Alguém te deve</Texto>
-            <TextInput style={campo} value={pessoa} onChangeText={setPessoa} placeholder="Quem?" placeholderTextColor={c.textoSec} autoCapitalize="words" autoFocus />
+            <View style={{ flexDirection: 'row', gap: espaco.sm }}>
+              <TextInput style={[campo, { flex: 1 }]} value={pessoa} onChangeText={(t) => (setPessoa(t), setTelefone(null))} placeholder="Quem?" placeholderTextColor={c.textoSec} autoCapitalize="words" autoFocus />
+              <Tocavel vibrar onPress={escolherContato} accessibilityLabel="Escolher dos contatos" style={{ width: 54, marginTop: espaco.sm, borderRadius: raio.md, backgroundColor: c.primaria + '22', alignItems: 'center', justifyContent: 'center' }}>
+                <Icone nome="account-box-outline" size={26} color={c.primaria} />
+              </Tocavel>
+            </View>
+            {telefone && (
+              <Texto variante="legenda" cor={c.renda} style={{ marginTop: -4, marginBottom: 6 }}>
+                Contato com WhatsApp: dá para cobrar com um toque.
+              </Texto>
+            )}
             <TextInput style={campo} value={valor} onChangeText={setValor} placeholder="Quanto? Ex.: 50,00" placeholderTextColor={c.textoSec} keyboardType="decimal-pad" />
             <TextInput style={campo} value={descricao} onChangeText={setDescricao} placeholder="Do quê? (opcional)" placeholderTextColor={c.textoSec} />
             <Botao texto="Salvar" icone="check" desativado={!pessoa.trim() || textoParaCentavos(valor) === null} onPress={salvarNova} />

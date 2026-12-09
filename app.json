@@ -2,7 +2,7 @@
   "expo": {
     "name": "Merreca",
     "slug": "merreca",
-    "version": "1.9.0",
+    "version": "1.10.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -17,14 +17,15 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.pedroferrante.merreca",
-      "versionCode": 17,
+      "versionCode": 18,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.SYSTEM_ALERT_WINDOW",
-        "android.permission.CAMERA"
+        "android.permission.CAMERA",
+        "android.permission.WRITE_CONTACTS"
       ]
     },
     "web": {
@@ -76,6 +77,12 @@
         "expo-calendar",
         {
           "calendarPermission": "Para colocar seus vencimentos na sua agenda e ler os boletos anotados nela."
+        }
+      ],
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Para escolher nos seus contatos quem te deve e cobrar no WhatsApp."
         }
       ]
     ],

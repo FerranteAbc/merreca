@@ -1,5 +1,6 @@
 import { getCalendarPermissions, requestCalendarPermissions } from 'expo-calendar';
 import * as ImagePicker from 'expo-image-picker';
+import { getPermissionsAsync as permContatos, requestPermissionsAsync as pedirContatos } from 'expo-contacts';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -41,6 +42,12 @@ export default function TelaPermissoes() {
       e.fotos = f.granted ? 'ok' : f.canAskAgain ? 'pedir' : 'negado';
     } catch {
       e.fotos = 'indisponivel';
+    }
+    try {
+      const ct = await permContatos();
+      e.contatos = ct.granted ? 'ok' : ct.canAskAgain ? 'pedir' : 'negado';
+    } catch {
+      e.contatos = 'indisponivel';
     }
     setEstados(e);
   }, []);
@@ -115,6 +122,20 @@ export default function TelaPermissoes() {
       ligar: async () => {
         if (estados.fotos === 'negado') return abrirAjustesDoApp();
         await ImagePicker.requestMediaLibraryPermissionsAsync();
+        conferir();
+      },
+    },
+    {
+      id: 'contatos',
+      icone: 'account-box-outline',
+      cor: '#25D366',
+      titulo: 'Contatos',
+      texto: 'Escolher quem te deve e cobrar no WhatsApp. O app só guarda o contato que você escolher.',
+      estado: estados.contatos ?? 'pedir',
+      opcional: true,
+      ligar: async () => {
+        if (estados.contatos === 'negado') return abrirAjustesDoApp();
+        await pedirContatos();
         conferir();
       },
     },

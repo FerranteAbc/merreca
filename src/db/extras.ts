@@ -512,3 +512,32 @@ export async function receberDivida(db: SQLiteDatabase, id: number) {
 export function excluirDivida(db: SQLiteDatabase, id: number) {
   return db.runAsync('DELETE FROM dividas WHERE id = ?', [id]);
 }
+
+// ---------------------------------------------------------------- pessoas (telefone para cobrar)
+
+/** Só os dígitos, com DDI do Brasil quando faltar ("(11) 98765-4321" -> "5511987654321"). */
+export function normalizarTelefone(t: string): string | null {
+  let d = t.replace(/\D/g, '');
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.length === 10 || d.length === 11) d = `55${d}`;
+  return d.length >= 12 && d.length <= 15 ? d : null;
+}
+
+export async function salvarTelefonePessoa(db: SQLiteDatabase, nome: string, telefone: string | null) {
+  const n = nome.trim();
+  const t = telefone ? normalizarTelefone(telefone) : null;
+  if (!n || !t) return;
+  await db.runAsync('INSERT INTO pessoas (nome, telefone) VALUES (?, ?) ON CONFLICT(nome) DO UPDATE SET telefone = excluded.telefone', [n, t]);
+}
+
+export async function telefonesDasPessoas(db: SQLiteDatabase): Promise<Record<string, string>> {
+  const r = await db.getAllAsync<{ nome: string; telefone: string }>('SELECT nome, telefone FROM pessoas WHERE telefone IS NOT NULL');
+  return Object.fromEntries(r.map((x) => [x.nome.toLowerCase(), x.telefone]));
+}
+
+/** Mensagem curta e simpática para cobrar. */
+export function mensagemDeCobranca(nome: string, valorTexto: string, descricoes: string[]) {
+  const primeiro = nome.trim().split(' ')[0];
+  const doQue = descricoes.filter(Boolean).slice(0, 3).join(', ');
+  return `Oi ${primeiro}! Passando pra lembrar dos ${valorTexto}${doQue ? ` (${doQue})` : ''}. Quando puder, me manda um Pix 😉`;
+}

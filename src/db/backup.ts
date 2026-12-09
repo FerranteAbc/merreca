@@ -24,6 +24,7 @@ const TABELAS = [
   'patrimonio',
   'patrimonio_historico',
   'agenda',
+  'pessoas',
   'ajustes',
 ] as const;
 

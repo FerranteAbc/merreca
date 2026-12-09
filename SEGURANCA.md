@@ -72,6 +72,8 @@ O app **não tem servidor nem faz chamadas de rede**: não há API, conta, login
   - No modo disfarce nada é sincronizado.
   - Apagar os dados também tira da agenda os lembretes futuros.
 
+- **Contatos (1.10):** a permissão de contatos é pedida só ao tocar no botão de contatos. O app guarda apenas o nome e o telefone da pessoa escolhida, na tabela `pessoas` (cifrada como o resto). `WRITE_CONTACTS` fica bloqueada no manifesto.
+
 ### Riscos residuais (aceitos)
 
 - A fila do leitor de notificações fica em `SharedPreferences` sem cifra até o app abrir. Ela guarda apenas o texto das notificações de banco, dentro da área privada do app, e é apagada ao importar.
