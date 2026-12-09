@@ -23,11 +23,12 @@ import {
 } from '../../db/banco';
 import { excluirParcelas, registrarLancamento } from '../../db/extras';
 import { espaco, fonte, raio, useDinheiro, useTema } from '../../tema';
-import { deslocarMes, formatarData, formatarReais, mesAtual, nomeDoMes } from '../../utils/formato';
-import { ehPergunta, interpretar, normalizar } from '../../utils/interpretar';
+import { dataISO, deslocarMes, formatarData, formatarReais, mesAtual, nomeDoMes, textoParaCentavos } from '../../utils/formato';
+import { acharEvento, ehPergunta, interpretar, normalizar } from '../../utils/interpretar';
 import { useTecladoAberto } from '../../utils/teclado';
 import { AreaTeclado } from '../../components/AreaTeclado';
 import { resumoPatrimonio } from '../../db/patrimonio';
+import { guardarParaEvento, listarEventos, obterEvento, situacaoDaViagem, type Evento } from '../../db/eventos';
 
 /** id único para mensagens da conversa */
 const novoId = (prefixo = 'm') => `${prefixo}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -105,10 +106,11 @@ export default function TelaAssistente() {
   const lista = useRef<FlatList<Mensagem>>(null);
   const [texto, setTexto] = useState('');
   const [mensagens, setMensagens] = useState<Mensagem[]>([]);
-  const dados = useRef<{ categorias: Categoria[]; servicos: (Servico & { tipo: 'despesa' | 'renda' })[]; contas: Conta[] }>({
+  const dados = useRef<{ categorias: Categoria[]; servicos: (Servico & { tipo: 'despesa' | 'renda' })[]; contas: Conta[]; eventos: Evento[] }>({
     categorias: [],
     servicos: [],
     contas: [],
+    eventos: [],
   });
 
   // dados usados para entender as mensagens (recarrega ao voltar para a aba)
@@ -119,6 +121,7 @@ export default function TelaAssistente() {
           categorias: await listarTodasCategorias(db),
           servicos: await listarTodosServicos(db),
           contas: await listarContas(db),
+          eventos: await listarEventos(db),
         };
       })();
     }, [db]),
@@ -132,6 +135,19 @@ export default function TelaAssistente() {
     const p = normalizar(pergunta);
     const r = await resumoDoMes(db, mesAtual());
     const mes = nomeDoMes(mesAtual()).split(' ')[0];
+
+    // "quanto gastei na viagem?" / "como está a viagem floripa?"
+    const evP = /viagem|evento|trip/.test(p) || dados.current.eventos.some((e) => p.includes(normalizar(e.nome))) ? acharEvento(p.replace(/\?/g, ''), dados.current.eventos) : null;
+    if (evP) {
+      const e = await obterEvento(db, evP.evento.id);
+      if (e) {
+        const partes = [`${e.nome}: gastou ${formatarReais(e.total)}`, `guardou ${formatarReais(e.guardado)}`];
+        if (e.orcamento_centavos) partes.push(`orçamento de ${formatarReais(e.orcamento_centavos)} (restam ${formatarReais(Math.max(0, e.orcamento_centavos - e.total))} para gastar)`);
+        const sit = situacaoDaViagem(e, dataISO(new Date()));
+        if (sit.fase === 'antes') partes.push(`faltam ${sit.faltamDias} dias`);
+        return partes.join(', ') + '.';
+      }
+    }
 
     if (/patrimonio|quanto tenho|meu patrimonio/.test(p)) {
       const r = await resumoPatrimonio(db);
@@ -188,11 +204,37 @@ export default function TelaAssistente() {
     const minha: Mensagem = { id: novoId('voce'), autor: 'voce', texto: entrada };
     setMensagens((atual) => [...atual, minha]);
 
+    // 0) guardar dinheiro para uma viagem: "guardei 50 para a viagem", "retirei 20 da viagem floripa"
+    const norm = normalizar(entrada);
+    const mGuardar = norm.match(/^(guardei|reservei|separei|juntei|poupei|retirei|tirei|usei)\b/);
+    if (mGuardar) {
+      const ev = acharEvento(norm, dados.current.eventos);
+      const mValor = norm.match(/(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)/);
+      const valor = mValor ? textoParaCentavos(mValor[1].includes(',') || !mValor[1].includes('.') ? mValor[1] : mValor[1].replace('.', ',')) : null;
+      if (ev && valor) {
+        const retirar = /^(retirei|tirei|usei)$/.test(mGuardar[1]);
+        await guardarParaEvento(db, ev.evento.id, retirar ? -valor : valor, dataISO(new Date()));
+        const atualizado = await obterEvento(db, ev.evento.id);
+        dados.current.eventos = await listarEventos(db);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        const orc = atualizado?.orcamento_centavos;
+        responder(
+          `${retirar ? 'Tirei' : 'Guardei'} ${formatarReais(valor)} ${retirar ? 'da' : 'para a'} ${ev.evento.nome}. Já tem ${formatarReais(atualizado?.guardado ?? 0)} guardado` +
+            (orc ? ` de ${formatarReais(orc)} do orçamento (${Math.min(100, Math.round(((atualizado?.guardado ?? 0) / orc) * 100))}%).` : '.'),
+        );
+        return;
+      }
+      if (!ev && /viagem|evento/.test(norm)) {
+        responder(dados.current.eventos.some((e) => e.ativo) ? 'De qual viagem? Escreva o nome dela, como "guardei 50 para floripa".' : 'Você ainda não tem viagens. Crie uma em Planejar › Viagens.');
+        return;
+      }
+    }
+
     // 1) é um registro? ("uber 27" — aceita vários, um por linha)
     if (!ehPergunta(entrada)) {
       const linhas = entrada.split(/\n|;/).map((l) => l.trim()).filter(Boolean);
       const { categorias, servicos, contas } = dados.current;
-      const lancamentos = linhas.map((l) => interpretar(l, categorias, servicos, contas));
+      const lancamentos = linhas.map((l) => interpretar(l, categorias, servicos, contas, new Date(), dados.current.eventos));
       if (lancamentos.some(Boolean)) {
         for (const l of lancamentos) {
           if (!l) continue;
@@ -201,6 +243,7 @@ export default function TelaAssistente() {
           const t = await obterTransacao(db, id);
           const extra = [
             parcelas && parcelas > 1 ? `Em ${parcelas}x, uma parcela por mês` : null,
+            l.eventoId ? `Na viagem: ${dados.current.eventos.find((e) => e.id === l.eventoId)?.nome}` : null,
             dividirCom?.length ? `Dividido com ${dividirCom.join(', ')}: cada um te deve ${formatarReais(Math.floor(l.valorCentavos / (dividirCom.length + 1)))}` : null,
           ]
             .filter(Boolean)

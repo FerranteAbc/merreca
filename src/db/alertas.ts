@@ -5,10 +5,11 @@ import { listarAcessos } from '../seguranca/pin';
 import { dataISO, formatarReais, mesAtual } from '../utils/formato';
 import { definirAjuste, obterAjustes } from './banco';
 import { proximosVencimentos } from './extras';
+import { listarImportados, pendentesNativas } from './importarNotificacoes';
 
 export type Alerta = {
   id: string; // estável: o mesmo alerta não volta como novo
-  tipo: 'padrao' | 'limite' | 'fatura' | 'fixo' | 'acesso';
+  tipo: 'padrao' | 'limite' | 'fatura' | 'fixo' | 'acesso' | 'banco';
   titulo: string;
   texto: string;
   icone: string;
@@ -150,6 +151,35 @@ export async function gerarAlertas(db: SQLiteDatabase, op: { disfarce: boolean }
         rota: '/seguranca',
       });
     }
+  }
+
+  // 5) compras lidas das notificações dos bancos
+  if (!op.disfarce) {
+    const limite = hoje.getTime() - 7 * DIA;
+    for (const i of (await listarImportados(db)).filter((x) => x.quando >= limite)) {
+      lista.push({
+        id: `banco:${i.tid}`,
+        tipo: 'banco',
+        titulo: `${i.tipo === 'renda' ? 'Entrada' : 'Compra'} do ${i.banco} lançada`,
+        texto: `${i.descricao}: ${formatarReais(i.valor)}. Toque para conferir a categoria.`,
+        icone: 'bank-check',
+        cor: '#22B585',
+        data: dataISO(new Date(i.quando)),
+        rota: `/transacao?id=${i.tid}`,
+      });
+    }
+    const esperando = pendentesNativas().length;
+    if (esperando)
+      lista.push({
+        id: `banco-revisar:${h}:${esperando}`,
+        tipo: 'banco',
+        titulo: `${esperando} ${esperando === 1 ? 'notificação de banco' : 'notificações de banco'} para revisar`,
+        texto: 'Parecem repetidas ou o lançamento automático está desligado. Toque para decidir.',
+        icone: 'bank-outline',
+        cor: '#F5A524',
+        data: h,
+        rota: '/leitor',
+      });
   }
 
   return lista.sort((a, b) => b.data.localeCompare(a.data));

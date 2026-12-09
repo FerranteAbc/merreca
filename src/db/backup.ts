@@ -13,6 +13,7 @@ const TABELAS = [
   'contas',
   'servicos',
   'eventos',
+  'evento_reservas',
   'transacoes',
   'orcamentos',
   'transferencias',

@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Alert, BackHandler, Image, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Alert, BackHandler, Image, Keyboard, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeInDown, FadeOut, interpolateColor, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { AreaTeclado } from '../components/AreaTeclado';
 import { useTecladoAberto } from '../utils/teclado';
@@ -178,10 +178,12 @@ export default function TelaTransacao() {
   // valor que veio pronto (edição ou último valor do serviço): a 1ª tecla substitui em vez de somar
   const [substituir, setSubstituir] = useState(!!idEdicao);
   const teclado = useTecladoAberto();
+  const [digitandoValor, setDigitandoValor] = useState(false);
   const fimDoVoo = useCallback(() => setVoo(null), []);
   // ao tocar na descrição, espera o teclado abrir e rola até o campo, para ele não ficar escondido
   const rolagem = useRef<ComponentRef<typeof ScrollView>>(null);
   const mostrarCampo = useCallback(() => {
+    setDigitandoValor(false);
     setTimeout(() => rolagem.current?.scrollToEnd({ animated: true }), 300);
   }, []);
   const pulso = useSharedValue(1);
@@ -462,14 +464,33 @@ export default function TelaTransacao() {
                   <Icone nome="chevron-down" size={18} color="rgba(255,255,255,0.8)" />
                 </View>
               </Tocavel>
-              <Animated.View style={[{ flexDirection: 'row', alignItems: 'baseline', marginTop: espaco.sm }, estiloValor]}>
-                <Texto variante="titulo" cor="rgba(255,255,255,0.75)" style={{ marginRight: 6 }}>
-                  R$
-                </Texto>
-                <Texto variante="destaque" cor={valor ? '#fff' : 'rgba(255,255,255,0.5)'} numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 46, lineHeight: 54, letterSpacing: -1 }}>
-                  {valorNaTela(valor)}
-                </Texto>
-              </Animated.View>
+              {/* o teclado numérico só abre quando você toca no valor */}
+              <Tocavel
+                escala={0.97}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setDigitandoValor(true);
+                }}
+                accessibilityLabel="Digitar o valor"
+                style={{ alignItems: 'center' }}
+              >
+                <Animated.View style={[{ flexDirection: 'row', alignItems: 'baseline', marginTop: espaco.sm }, estiloValor]}>
+                  <Texto variante="titulo" cor="rgba(255,255,255,0.75)" style={{ marginRight: 6 }}>
+                    R$
+                  </Texto>
+                  <Texto variante="destaque" cor={valor ? '#fff' : 'rgba(255,255,255,0.5)'} numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 46, lineHeight: 54, letterSpacing: -1 }}>
+                    {valorNaTela(valor)}
+                  </Texto>
+                </Animated.View>
+                {!digitandoValor && (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2, paddingHorizontal: 10, paddingVertical: 3, borderRadius: raio.total, backgroundColor: 'rgba(0,0,0,0.15)' }}>
+                    <Icone nome="dialpad" size={14} color="#fff" />
+                    <Texto variante="legenda" cor="#fff">
+                      {valor ? 'Toque para alterar o valor' : 'Toque para digitar o valor'}
+                    </Texto>
+                  </View>
+                )}
+              </Tocavel>
             </Animated.View>
           )}
         </Animated.View>
@@ -753,8 +774,16 @@ export default function TelaTransacao() {
 
             <View style={{ paddingHorizontal: espaco.md, paddingTop: espaco.sm, paddingBottom: teclado ? espaco.sm : insets.bottom + espaco.sm, borderTopWidth: 1, borderColor: c.borda, backgroundColor: c.fundo }}>
               {/* enquanto digita a descrição, o teclado do sistema ocupa o lugar do teclado numérico */}
-              {!teclado && <TecladoValor onTecla={tecla} />}
-              <View style={{ marginTop: -espaco.sm }}>
+              {digitandoValor && !teclado && (
+                <Animated.View entering={FadeInDown.duration(220)} exiting={FadeOut.duration(150)}>
+                  <TecladoValor onTecla={tecla} />
+                  <Tocavel onPress={() => setDigitandoValor(false)} style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 8, paddingHorizontal: 16 }}>
+                    <Icone nome="chevron-down" size={18} color={c.textoSec} />
+                    <Texto variante="rotulo">Esconder teclado</Texto>
+                  </Tocavel>
+                </Animated.View>
+              )}
+              <View style={{ marginTop: digitandoValor && !teclado ? -espaco.md : -espaco.sm }}>
                 <Botao texto={idEdicao ? 'Salvar alterações' : 'Adicionar'} icone="check" desativado={!centavosDigitados} onPress={salvar} />
               </View>
             </View>

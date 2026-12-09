@@ -7,10 +7,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ItemTransacao } from '../components/ItemTransacao';
 import { Texto } from '../components/Texto';
 import { mostrarToast } from '../components/Toast';
-import { BarraProgresso, Botao, Card, Icone, IconeCirculo, TituloSecao } from '../components/ui';
+import { BarraProgresso, Botao, Card, Icone, IconeCirculo, ModalValor, TituloSecao } from '../components/ui';
+import { Tocavel } from '../components/Tocavel';
 import { listarTransacoesDoEvento, type Transacao } from '../db/banco';
-import { definirEventoAtivo, excluirEvento, gastosDoEventoPorCategoria, obterEvento, situacaoDaViagem, type Evento } from '../db/eventos';
-import { espaco, useDinheiro, useTema } from '../tema';
+import { definirEventoAtivo, excluirEvento, guardarParaEvento, gastosDoEventoPorCategoria, obterEvento, situacaoDaViagem, type Evento } from '../db/eventos';
+import { espaco, raio, useDinheiro, useTema } from '../tema';
 import { dataISO, formatarData } from '../utils/formato';
 import { useFocoEDados } from '../utils/recarregar';
 import { EditorEvento } from '../components/EditorEvento';
@@ -25,6 +26,7 @@ export default function TelaEvento() {
   const [porCategoria, setPorCategoria] = useState<{ id: number; nome: string; icone: string; cor: string; total: number }[]>([]);
   const [lista, setLista] = useState<Transacao[]>([]);
   const [editando, setEditando] = useState(false);
+  const [movendo, setMovendo] = useState<'guardar' | 'retirar' | null>(null);
 
   const carregar = useCallback(() => {
     (async () => {
@@ -78,9 +80,46 @@ export default function TelaEvento() {
         )}
       </Card>
 
+      {/* Dinheiro guardado para a viagem */}
+      <Card indice={1}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <IconeCirculo icone="piggy-bank-outline" cor={evento.cor} suave tamanho={40} />
+          <View style={{ flex: 1 }}>
+            <Texto variante="legenda">Guardado para a viagem</Texto>
+            <Texto variante="subtitulo">{dinheiro(evento.guardado)}</Texto>
+          </View>
+          {!!evento.orcamento_centavos && (
+            <Texto variante="rotulo">{Math.min(100, Math.round((evento.guardado / evento.orcamento_centavos) * 100))}% do orçamento</Texto>
+          )}
+        </View>
+        {!!evento.orcamento_centavos && (
+          <View style={{ marginTop: espaco.sm }}>
+            <BarraProgresso valor={Math.max(0, evento.guardado)} maximo={evento.orcamento_centavos} cor={evento.cor} altura={8} />
+          </View>
+        )}
+        <View style={{ flexDirection: 'row', gap: espaco.sm, marginTop: espaco.md }}>
+          {(['guardar', 'retirar'] as const).map((op) => (
+            <Tocavel
+              key={op}
+              vibrar
+              onPress={() => setMovendo(op)}
+              style={{ flex: 1, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', paddingVertical: 11, borderRadius: raio.total, backgroundColor: op === 'guardar' ? c.destaque : c.cardElevado }}
+            >
+              <Icone nome={op === 'guardar' ? 'plus' : 'minus'} size={18} color={op === 'guardar' ? c.sobreDestaque : c.texto} />
+              <Texto variante="forte" cor={op === 'guardar' ? c.sobreDestaque : c.texto}>
+                {op === 'guardar' ? 'Guardar' : 'Retirar'}
+              </Texto>
+            </Tocavel>
+          ))}
+        </View>
+        <Texto variante="legenda" style={{ marginTop: espaco.sm }}>
+          Dica: no Assistente, escreva &quot;guardei 50 para a {evento.nome.toLowerCase()}&quot; ou &quot;uber 30 na {evento.nome.toLowerCase()}&quot;.
+        </Texto>
+      </Card>
+
       {/* Orçamento e datas da viagem */}
       {(evento.orcamento_centavos || evento.data_inicio) && (
-        <Card indice={1}>
+        <Card indice={2}>
           {sit.fase === 'antes' && (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: evento.orcamento_centavos ? espaco.md : 0 }}>
               <Icone nome="airplane-takeoff" size={24} color={evento.cor} />
@@ -159,6 +198,19 @@ export default function TelaEvento() {
         }}
       />
       <Botao texto="Excluir evento" icone="trash-can-outline" variante="perigo" onPress={excluir} />
+
+      <ModalValor
+        visivel={movendo !== null}
+        titulo={movendo === 'guardar' ? `Guardar para ${evento.nome}` : `Retirar de ${evento.nome}`}
+        textoSalvar={movendo === 'guardar' ? 'Guardar' : 'Retirar'}
+        onFechar={() => setMovendo(null)}
+        onSalvar={async (v) => {
+          await guardarParaEvento(db, evento.id, movendo === 'retirar' ? -v : v, dataISO(new Date()));
+          mostrarToast(movendo === 'guardar' ? 'Guardado para a viagem' : 'Retirado da viagem');
+          setMovendo(null);
+          carregar();
+        }}
+      />
 
       <EditorEvento
         visivel={editando}

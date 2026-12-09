@@ -8,6 +8,7 @@ import { reagendarAvisos } from '../../utils/notificacoes';
 import { avisarMudancaDeDados } from '../../utils/recarregar';
 import { limparComprovantesOrfaos } from '../../utils/comprovante';
 import { registrarFotoDoMes, resumoPatrimonio } from '../../db/patrimonio';
+import { importarPendentes } from '../../db/importarNotificacoes';
 import { useModo } from '../../seguranca/modo';
 import { Tabs } from 'expo-router/tabs';
 import { BarraAbas } from '../../components/BarraAbas';
@@ -21,12 +22,19 @@ export default function TabsLayout() {
   // ao abrir o app: lança os gastos fixos do dia e atualiza os lembretes
   useEffect(() => {
     if (!nome) return;
-    const lancar = () =>
-      gerarRecorrentes(db).then((n) => {
-        if (n === 0) return;
-        mostrarToast(n === 1 ? '1 gasto fixo lançado' : `${n} gastos fixos lançados`);
-        avisarMudancaDeDados(); // atualiza início, extrato e fatura na hora
-      });
+    const lancar = async () => {
+      const n = await gerarRecorrentes(db);
+      if (n > 0) mostrarToast(n === 1 ? '1 gasto fixo lançado' : `${n} gastos fixos lançados`);
+      // compras lidas das notificações dos bancos (nunca no modo disfarce)
+      const lidas = disfarce ? [] : await importarPendentes(db).catch(() => []);
+      if (lidas.length)
+        mostrarToast(
+          lidas.length === 1
+            ? `${lidas[0].tipo === 'renda' ? 'Entrada' : 'Compra'} do ${lidas[0].banco} lançada: ${lidas[0].descricao}`
+            : `${lidas.length} lançamentos dos bancos adicionados`,
+        );
+      if (n > 0 || lidas.length) avisarMudancaDeDados(); // atualiza início, extrato e fatura na hora
+    };
     lancar();
     reagendarAvisos(db);
     if (!disfarce) limparComprovantesOrfaos(db).catch(() => {});

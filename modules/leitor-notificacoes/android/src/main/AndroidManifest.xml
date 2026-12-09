@@ -1,0 +1,18 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!--
+      Serviço que o Android chama a cada notificação nova, só depois que o usuário der
+      a permissão "Acesso a notificações" para o Merreca nas configurações do celular.
+      Só o sistema pode se ligar a ele (BIND_NOTIFICATION_LISTENER_SERVICE).
+    -->
+    <service
+      android:name="expo.modules.leitornotificacoes.OuvinteNotificacoes"
+      android:label="Merreca: lançar compras dos bancos"
+      android:exported="false"
+      android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter>
+        <action android:name="android.service.notification.NotificationListenerService" />
+      </intent-filter>
+    </service>
+  </application>
+</manifest>

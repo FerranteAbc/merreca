@@ -1,34 +1,18 @@
-import { useEffect, type ReactNode } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import type { ReactNode } from 'react';
+import type { StyleProp, ViewStyle } from 'react-native';
+import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 /**
- * Empurra o conteúdo para cima do teclado.
+ * Empurra o conteúdo para cima do teclado, acompanhando a animação dele quadro a quadro.
+ *
  * No Android o app desenha de ponta a ponta (edge-to-edge, padrão do Expo 58), então a janela
- * não encolhe sozinha quando o teclado abre e o KeyboardAvoidingView não resolve: o campo
- * ficava escondido atrás do teclado. Aqui a altura do teclado vira um espaço embaixo.
+ * não encolhe quando o teclado abre. A altura que o evento do teclado do React Native informa
+ * não inclui a barra de navegação do Android, por isso o campo ficava meio escondido.
+ * O react-native-keyboard-controller lê a altura real (insets do teclado) direto do sistema.
  */
 export function AreaTeclado({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  const altura = useSharedValue(0);
-
-  useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    const anima = (h: number) => altura.set(withTiming(h, { duration: 180, easing: Easing.out(Easing.cubic) }));
-    const a = Keyboard.addListener('keyboardDidShow', (e) => anima(e.endCoordinates.height));
-    const f = Keyboard.addListener('keyboardDidHide', () => anima(0));
-    return () => {
-      a.remove();
-      f.remove();
-    };
-  }, [altura]);
-
-  const espaco = useAnimatedStyle(() => ({ paddingBottom: altura.get() }));
-
-  if (Platform.OS === 'ios')
-    return (
-      <KeyboardAvoidingView behavior="padding" style={[{ flex: 1 }, style]}>
-        {children}
-      </KeyboardAvoidingView>
-    );
+  const { height } = useReanimatedKeyboardAnimation(); // negativo com o teclado aberto
+  const espaco = useAnimatedStyle(() => ({ paddingBottom: Math.max(0, -height.value) }));
   return <Animated.View style={[{ flex: 1 }, style, espaco]}>{children}</Animated.View>;
 }

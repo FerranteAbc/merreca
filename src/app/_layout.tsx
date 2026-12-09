@@ -17,6 +17,7 @@ import { Carregando } from '../components/Carregando';
 import { ToastHost } from '../components/Toast';
 import { BotaoCirculo } from '../components/ui';
 import { definirAjuste, migrarBanco, NOME_BANCO } from '../db/banco';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { ModoProvider, NOME_BANCO_DISFARCE, useModo } from '../seguranca/modo';
 import { aplicarChaveDoBanco } from '../db/cifra';
 import { fonte, TemaProvider, useTema } from '../tema';
@@ -73,6 +74,7 @@ function Navegacao() {
         <Stack.Screen name="simuladores" options={{ headerShown: false }} />
         <Stack.Screen name="anual" options={{ headerShown: false }} />
         <Stack.Screen name="seguranca" options={{ title: 'Segurança' }} />
+        <Stack.Screen name="leitor" options={{ title: 'Compras dos bancos' }} />
         <Stack.Screen name="eventos" options={{ title: 'Viagens e eventos' }} />
         <Stack.Screen name="evento" options={{ title: 'Evento' }} />
         <Stack.Screen name="categorias" options={{ title: 'Categorias' }} />
@@ -135,8 +137,10 @@ export default function RootLayout() {
   if (!fontesProntas) return null;
 
   return (
-    <ModoProvider>
-      <Raiz />
-    </ModoProvider>
+    <KeyboardProvider>
+      <ModoProvider>
+        <Raiz />
+      </ModoProvider>
+    </KeyboardProvider>
   );
 }

@@ -12,6 +12,7 @@ export type Evento = {
   data_inicio: string | null; // datas planejadas (viagem)
   data_fim: string | null;
   total: number;
+  guardado: number; // reservado para a viagem
   qtd: number;
   inicio: string | null; // primeiro e último lançamento
   fim: string | null;
@@ -23,7 +24,8 @@ export const CORES_EVENTO = ['#4F9DFF', '#22B585', '#F5A524', '#F05252', '#9B5CF
 const SQL = `
   SELECT e.*,
          COALESCE(SUM(CASE WHEN t.tipo = 'despesa' THEN t.valor_centavos ELSE 0 END), 0) AS total,
-         COUNT(t.id) AS qtd, MIN(t.data) AS inicio, MAX(t.data) AS fim
+         COUNT(t.id) AS qtd, MIN(t.data) AS inicio, MAX(t.data) AS fim,
+         COALESCE((SELECT SUM(r.valor_centavos) FROM evento_reservas r WHERE r.evento_id = e.id), 0) AS guardado
     FROM eventos e LEFT JOIN transacoes t ON t.evento_id = e.id`;
 
 export function listarEventos(db: SQLiteDatabase) {
@@ -68,10 +70,17 @@ export function definirEventoAtivo(db: SQLiteDatabase, id: number, ativo: boolea
   return db.runAsync('UPDATE eventos SET ativo = ? WHERE id = ?', [ativo ? 1 : 0, id]);
 }
 
+/** Guarda (valor positivo) ou retira (negativo) dinheiro reservado para a viagem. */
+export async function guardarParaEvento(db: SQLiteDatabase, id: number, valorCentavos: number, data: string) {
+  if (!Number.isInteger(valorCentavos) || valorCentavos === 0) throw new Error('Valor inválido.');
+  await db.runAsync('INSERT INTO evento_reservas (evento_id, valor_centavos, data) VALUES (?, ?, ?)', [id, valorCentavos, data]);
+}
+
 /** Apaga o evento; os lançamentos continuam, só perdem a etiqueta. */
 export async function excluirEvento(db: SQLiteDatabase, id: number) {
   await db.withTransactionAsync(async () => {
     await db.runAsync('UPDATE transacoes SET evento_id = NULL WHERE evento_id = ?', [id]);
+    await db.runAsync('DELETE FROM evento_reservas WHERE evento_id = ?', [id]);
     await db.runAsync('DELETE FROM eventos WHERE id = ?', [id]);
   });
 }

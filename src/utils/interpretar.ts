@@ -6,6 +6,7 @@ import { dataISO } from './formato';
 type Cat = { id: number; nome: string; tipo: TipoTransacao };
 type Serv = { id: number; nome: string; categoria_id: number; tipo: TipoTransacao };
 type Cnt = { id: number; nome: string };
+type Ev = { id: number; nome: string; ativo: number };
 
 export type Lancamento = {
   tipo: TipoTransacao;
@@ -17,6 +18,7 @@ export type Lancamento = {
   comentario: string;
   parcelas?: number;
   dividirCom?: string[];
+  eventoId?: number | null;
 };
 
 /** minúsculas e sem acento, para comparar texto */
@@ -104,15 +106,49 @@ function numeroParaCentavos(n: string): number {
   return Math.round(parseFloat(s) * 100);
 }
 
+/**
+ * Acha a viagem/evento citado: pelo nome ("floripa", "viagem floripa") ou, se só existir um
+ * evento ativo, pelas palavras "viagem"/"evento"/"trip". Devolve o evento e o texto sem ele.
+ */
+export function acharEvento(textoNormalizado: string, eventos: Ev[]): { evento: Ev; resto: string } | null {
+  const t = ` ${textoNormalizado} `;
+  const ativos = eventos.filter((e) => e.ativo);
+  const escapar = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // 1) nome inteiro, depois cada palavra significativa do nome ("Viagem Floripa" -> "floripa")
+  for (const e of [...ativos].sort((a, b) => b.nome.length - a.nome.length)) {
+    const nome = normalizar(e.nome);
+    const re = new RegExp(`\\s(?:(?:n[ao]|para|pra|da|do)\\s+)?${escapar(nome)}(?=\\s)`);
+    if (re.test(t)) return { evento: e, resto: t.replace(re, ' ') };
+  }
+  for (const e of ativos) {
+    const palavras = normalizar(e.nome)
+      .split(/\s+/)
+      .filter((p) => p.length >= 4 && !['viagem', 'evento', 'para', 'trip'].includes(p));
+    for (const p of palavras) {
+      const re = new RegExp(`\\s(?:(?:n[ao]|para|pra|em|de)\\s+)?(?:viagem\\s+(?:de\\s+|para\\s+|pra\\s+)?)?${escapar(p)}(?=\\s)`);
+      if (re.test(t)) return { evento: e, resto: t.replace(re, ' ') };
+    }
+  }
+  // 2) "na viagem" quando só há um evento ativo
+  const generico = /\s(?:(?:n[ao]|para|pra|da|do)\s+)?(?:viagem|evento|trip)(?=\s)/;
+  if (ativos.length === 1 && generico.test(t)) return { evento: ativos[0], resto: t.replace(generico, ' ') };
+  return null;
+}
+
 export function interpretar(
   texto: string,
   categorias: Cat[],
   servicos: Serv[],
   contas: Cnt[],
   hoje = new Date(),
+  eventos: Ev[] = [],
 ): Lancamento | null {
   if (!contas.length) return null;
   let t = ' ' + normalizar(texto) + ' ';
+
+  // 0) viagem/evento citado ("uber 30 na viagem floripa")
+  const ev = acharEvento(t.trim(), eventos);
+  if (ev) t = ev.resto;
 
   // 1) data
   const { data, resto } = extrairData(t, hoje);
@@ -190,6 +226,8 @@ export function interpretar(
   if (parcelas && nomeCat && normalizar(nomeCat) === 'contas') {
     categoriaId = doTipo.find((c) => normalizar(c.nome) === 'compras')?.id ?? categoriaId;
   }
+  // gasto de viagem sem categoria clara vai para Viagem/Lazer
+  if (!categoriaId && ev && tipo === 'despesa') categoriaId = (doTipo.find((c) => /viage/.test(normalizar(c.nome))) ?? doTipo.find((c) => normalizar(c.nome) === 'lazer'))?.id;
   if (!categoriaId) categoriaId = doTipo.find((c) => normalizar(c.nome) === 'outros')?.id ?? doTipo[0]?.id;
   if (!categoriaId) return null;
 
@@ -224,5 +262,6 @@ export function interpretar(
     comentario: comentario.charAt(0).toUpperCase() + comentario.slice(1),
     parcelas,
     dividirCom: tipo === 'despesa' ? dividirCom : undefined,
+    eventoId: ev?.evento.id ?? null,
   };
 }

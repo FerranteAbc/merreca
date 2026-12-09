@@ -2,7 +2,7 @@
 
 Documento de modelagem de ameaças do app. Objetivo: mostrar quais dados existem, onde ficam, quem poderia atacá-los e o que foi feito para reduzir cada risco.
 
-> Status: projeto pessoal, uso de um único usuário. Revisado em dezembro/2026 (versão 1.4: PIN, disfarce e registro de acessos).
+> Status: projeto pessoal, uso de um único usuário. Revisado em dezembro/2026 (versão 1.6: leitura de notificações dos bancos).
 
 ## 1. O que estamos protegendo
 
@@ -46,6 +46,7 @@ O app **não tem servidor nem faz chamadas de rede**: não há API, conta, login
 | T13 | Planilha exportada executando fórmula (CSV injection) ou HTML injetado no PDF | Adulteração | Células que começam com = + - @ ganham apóstrofo; aspas escapadas; texto do usuário escapado antes de entrar no HTML do PDF | Baixo |
 | T14 | Backup adulterado apontando a foto para outro arquivo do app | Adulteração / Divulgação | Na restauração, a coluna de comprovante é sempre ignorada (fotos não vão no backup) | Baixo |
 | T15 | Outro app abrindo o Merreca por link (`merreca://`) | Elevação de privilégio | Links e atalhos só abrem telas; nada é salvo sem o usuário tocar em Adicionar, e o bloqueio continua por cima | Baixo |
+| T16 | Leitura de notificações expondo mensagens de outros apps | Divulgação | O serviço só aceita uma lista fixa de apps de banco/carteira e só guarda avisos com "R$"; o resto é descartado sem ser salvo. A fila fica na área privada do app (sem backup) e é apagada ao importar. A permissão pode ser desligada dentro do app ou no Android. Nada é importado no modo disfarce | Médio: a permissão do Android é ampla por natureza (o sistema entrega tudo ao serviço) |
 
 ## 4. Decisões de segurança
 

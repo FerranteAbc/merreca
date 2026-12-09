@@ -92,7 +92,7 @@ export type Orcamento = {
 // PRAGMA user_version guarda em que versão o banco está. Cada bloco "if (versao < N)"
 // roda uma vez só, então quem já tem dados não perde nada ao atualizar o app.
 
-const VERSAO_ATUAL = 7;
+const VERSAO_ATUAL = 8;
 
 export async function migrarBanco(db: SQLiteDatabase) {
   await db.execAsync('PRAGMA foreign_keys = ON;');
@@ -326,6 +326,22 @@ export async function migrarBanco(db: SQLiteDatabase) {
         ALTER TABLE eventos ADD COLUMN data_inicio TEXT;
         ALTER TABLE eventos ADD COLUMN data_fim TEXT;
         PRAGMA user_version = 7;
+      `);
+    });
+  }
+
+  if (versao < 8) {
+    // v1.6: dinheiro guardado para uma viagem (positivo guarda, negativo retira)
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS evento_reservas (
+          id             INTEGER PRIMARY KEY AUTOINCREMENT,
+          evento_id      INTEGER NOT NULL REFERENCES eventos(id) ON DELETE CASCADE,
+          valor_centavos INTEGER NOT NULL,
+          data           TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_reservas_evento ON evento_reservas(evento_id);
+        PRAGMA user_version = 8;
       `);
     });
   }
@@ -608,6 +624,7 @@ export async function apagarDados(db: SQLiteDatabase) {
       DELETE FROM transferencias;
       DELETE FROM recorrentes;
       DELETE FROM caixinhas;
+      DELETE FROM evento_reservas;
       DELETE FROM eventos;
       DELETE FROM patrimonio;
       DELETE FROM patrimonio_historico;

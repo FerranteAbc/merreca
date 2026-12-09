@@ -20,7 +20,7 @@
 | Injeção | 100% das consultas SQL parametrizadas (auditado) |
 | Privacidade | 100% offline: nenhum servidor, nenhuma conta, nenhuma chamada de rede. Nada sai do celular, a não ser o backup cifrado que o usuário decidir compartilhar |
 
-Modelo de ameaças completo (STRIDE, 15 ameaças, mitigação e risco residual): **[SEGURANCA.md](SEGURANCA.md)** · Roteiro de pentest do APK: **[PENTEST.md](PENTEST.md)**
+Modelo de ameaças completo (STRIDE, 16 ameaças, mitigação e risco residual): **[SEGURANCA.md](SEGURANCA.md)** · Roteiro de pentest do APK: **[PENTEST.md](PENTEST.md)**
 
 ## Funcionalidades
 
@@ -89,6 +89,13 @@ O build é feito na nuvem da Expo (EAS Build), de graça. Não precisa de Androi
 - Fora do backup automático do Android (`allowBackup: false`)
 - Permissões desnecessárias bloqueadas (microfone, armazenamento externo, sobreposição de tela)
 - Ícone e nome próprios na tela do celular
+
+## Novidades da versão 1.6
+
+- **Compras dos bancos (Android):** com a permissão "Acesso a notificações", o Merreca lê os avisos de compra do Nubank, Inter, Itaú, C6, Samsung Wallet e outros, e lança sozinho com categoria, serviço e conta (crédito vai para o cartão, débito para a conta). O que parecer repetido fica para revisar. Feito com um módulo nativo próprio (`modules/leitor-notificacoes`, Kotlin): notificações de outros apps são descartadas na hora
+- **Viagens no Assistente:** "uber 30 na viagem floripa" entra na viagem; "guardei 50 para a viagem" e "retirei 20 da viagem" mexem no dinheiro guardado; "quanto gastei na viagem?" responde gasto, guardado, orçamento e dias que faltam. Na tela da viagem há os botões Guardar e Retirar
+- **Teclado:** a altura certa do teclado no Android (com `react-native-keyboard-controller`), então o campo do Assistente e dos formulários fica sempre visível; os formulários rolam até o campo tocado
+- **Nova transação:** o teclado numérico só abre quando você toca no valor
 
 ## Novidades da versão 1.5
 
