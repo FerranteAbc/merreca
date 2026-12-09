@@ -4,6 +4,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { mesAtual } from '../utils/formato';
 import { definirAjuste, obterAjustes } from './banco';
+import { desafiosGanhos } from './desafios';
 import { evolucaoComNotas } from './evolucao';
 
 export type Premio = { tipo: 'moldura' | 'fundo' | 'acento'; id: string; nome: string };
@@ -92,6 +93,22 @@ export const CONQUISTAS: Conquista[] = [
     premios: [{ tipo: 'fundo', id: 'cosmos-vivo', nome: 'Fundo Cosmos (animado)' }],
   },
   {
+    id: 'desafio-1',
+    titulo: 'Topou o desafio',
+    descricao: 'Vença um desafio semanal',
+    icone: 'flag-checkered',
+    cor: '#22B585',
+    premios: [{ tipo: 'moldura', id: 'aurora', nome: 'Moldura Aurora (animada)' }],
+  },
+  {
+    id: 'desafio-5',
+    titulo: 'Viciado em desafio',
+    descricao: 'Vença 5 desafios semanais',
+    icone: 'medal-outline',
+    cor: '#FF7A1A',
+    premios: [{ tipo: 'fundo', id: 'vitoria', nome: 'Fundo Vitória (animado)' }],
+  },
+  {
     id: 'lenda',
     titulo: 'Lenda da Merreca',
     descricao: '6 meses seguidos com nota Ótimo',
@@ -113,6 +130,7 @@ export type DadosConquistas = {
   lancamentos: number;
   diasComRegistro: number;
   bloqueio: boolean;
+  desafiosGanhos: number;
   /** meses fechados, do mais antigo ao mais recente */
   meses: { nota: number; sobrou: boolean; limitesOk: boolean }[];
 };
@@ -148,6 +166,8 @@ export function calcularProgresso(d: DadosConquistas): ProgressoConquista[] {
     p('sobra-3', maiorSequencia(d.meses, (m) => m.sobrou), 3),
     p('limites', algum((m) => m.limitesOk), 1),
     p('serie-3', maiorSequencia(d.meses, (m) => m.nota >= 60), 3),
+    p('desafio-1', d.desafiosGanhos, 1),
+    p('desafio-5', d.desafiosGanhos, 5),
     p('lenda', maiorSequencia(d.meses, (m) => m.nota >= 80), 6),
   ];
 }
@@ -162,6 +182,7 @@ export async function dadosDasConquistas(db: SQLiteDatabase, hoje = mesAtual()):
     lancamentos: n?.lanc ?? 0,
     diasComRegistro: n?.dias ?? 0,
     bloqueio: aj.bloqueio === '1',
+    desafiosGanhos: await desafiosGanhos(db),
     meses: notas.map((m) => {
       const lim = m.nota.partes.find((x) => x.titulo === 'Limites por categoria');
       return { nota: m.nota.valor, sobrou: m.renda > m.despesa, limitesOk: !!lim && lim.pontos === lim.maximo && !lim.detalhe.startsWith('Crie') };

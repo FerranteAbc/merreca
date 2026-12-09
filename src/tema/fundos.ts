@@ -30,6 +30,7 @@ export const FUNDOS: Fundo[] = [
   { id: 'ouro-vivo', nome: 'Ouro vivo', cores: ['#FFF1A8', '#F5C542', '#B7791F', '#3D2A00'], animado: true },
   { id: 'diamante', nome: 'Diamante', cores: ['#FFFFFF', '#BAE6FD', '#A5B4FC', '#E0E7FF'], animado: true },
   { id: 'cosmos-vivo', nome: 'Cosmos', cores: ['#0F0C29', '#7B2FF7', '#F107A3', '#00F0FF'], animado: true },
+  { id: 'vitoria', nome: 'Vitória', cores: ['#22B585', '#C6F24E', '#00C2FF', '#0B3D2E'], animado: true },
   { id: 'campeao', nome: 'Campeão', cores: ['#FFD700', '#FF3B30', '#7B2FF7', '#000000'], animado: true },
 ];
 

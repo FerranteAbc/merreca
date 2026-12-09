@@ -90,6 +90,28 @@ O build é feito na nuvem da Expo (EAS Build), de graça. Não precisa de Androi
 - Permissões desnecessárias bloqueadas (microfone, armazenamento externo, sobreposição de tela)
 - Ícone e nome próprios na tela do celular
 
+## Novidades da versão 1.11
+
+- **Widget na tela inicial do Android:** mostra o saldo, o que entrou e o que saiu no mês, com um botão + para lançar.
+  - Atualiza quando você sai do app e quando o leitor registra uma compra.
+  - Com bloqueio ou "ocultar valores" ligado, os valores aparecem como "R$ •••".
+- **Assinaturas:** acha gastos que se repetem todo mês (streaming, academia, apps) e ainda não são fixos.
+  - Mostra quanto custam por ano e vira gasto fixo com um toque.
+- **Gasto fora do normal:** quando uma categoria ou serviço passa do dobro da média semanal, o celular avisa (uma vez por semana para cada item). O aviso também aparece no início.
+- **Desafios semanais:**
+  - "Uma semana sem...", "Semana com teto", "Melhor que a semana passada" e "Tudo anotado";
+  - vencer conta para as conquistas novas, com a moldura Aurora e o fundo Vitória.
+- **Caixinha com foto:** coloque a foto do objetivo; ela aparece grande no cartão, com a % por cima.
+- **Lembrete de backup:** o app guarda a data do último backup, avisa no dia 5 do mês se já passou de 25 dias e mostra um cartão no início.
+- **Lista de compras:**
+  - escreva "2 leite 5,90" e veja quanto a lista custa e quanto ainda cabe no limite do Mercado;
+  - "Paguei" lança a compra;
+  - o app lembra o último preço de cada item.
+- **Modo casal:** gastos da casa divididos meio a meio, sem servidor.
+  - Cada um manda um arquivo cifrado (AES-256-GCM, com um código que só vocês sabem), e o app mostra quem deve quanto.
+  - "Acertamos" zera a conta.
+- **Para você:** cartões no início com o desafio, gasto fora do normal, assinaturas e backup.
+
 ## Novidades da versão 1.10.2
 
 - **Revisão:**

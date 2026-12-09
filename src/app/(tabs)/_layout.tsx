@@ -4,9 +4,11 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { mostrarToast } from '../../components/Toast';
 import { gerarRecorrentes } from '../../db/extras';
-import { avisarLancamentosNoCelular, avisarParaConfirmar, pedirPermissao, reagendarAvisos } from '../../utils/notificacoes';
+import { avisarForaDoPadrao, avisarLancamentosNoCelular, avisarParaConfirmar, pedirPermissao, reagendarAvisos } from '../../utils/notificacoes';
 import { sincronizarAgenda } from '../../utils/agendaCelular';
 import { verificarConquistas } from '../../db/conquistas';
+import { avaliarDesafios } from '../../db/desafios';
+import { atualizarWidget } from '../../widget/tarefa';
 import * as Notifications from 'expo-notifications';
 import { avisarMudancaDeDados } from '../../utils/recarregar';
 import { limparComprovantesOrfaos } from '../../utils/comprovante';
@@ -71,6 +73,11 @@ export default function TabsLayout() {
         if (lidas.length) avisarLancamentosNoCelular(db, lidas);
         if (n > 0 || lidas.length || r?.boletos.length || daAgenda) avisarMudancaDeDados();
         // conquistas novas: comemora e mostra os prêmios
+        // desafio da semana: fecha o que terminou e comemora
+        const fechados = await avaliarDesafios(db).catch(() => []);
+        if (fechados[0]) mostrarToast(fechados[0].status === 'ganhou' ? 'Desafio da semana vencido! 🏆' : 'O desafio da semana não rolou. Bora outro?');
+        // gasto fora do normal: avisa no celular uma vez por semana para cada coisa
+        if (!disfarce) avisarForaDoPadrao(db).catch(() => {});
         const novas = await verificarConquistas(db).catch(() => []);
         if (novas.length) setTimeout(() => router.push({ pathname: '/conquistas', params: { nova: novas.map((x) => x.id).join(',') } }), 1600); // atualiza início, extrato e fatura na hora
       } catch {
@@ -96,6 +103,8 @@ export default function TabsLayout() {
     // o app pode ficar aberto em segundo plano de um dia para o outro
     const sub = AppState.addEventListener('change', (estado) => {
       if (estado === 'active') lancar();
+      // ao sair do app, o widget da tela inicial fica com os números de agora (nunca com os do disfarce)
+      if (estado === 'background' && !disfarce) atualizarWidget(db);
     });
     // tocar no aviso (compra registrada, retrospectiva) abre a tela certa
     const abrir = (r: Notifications.NotificationResponse | null) => {

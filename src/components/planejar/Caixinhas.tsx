@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Image, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Texto } from '../Texto';
 import { Tocavel } from '../Tocavel';
@@ -72,7 +73,22 @@ export function Caixinhas() {
         return (
           <Animated.View key={cx.id} entering={FadeInDown.delay(i * 60).duration(300)}>
             <Tocavel escala={0.98} onPress={() => router.push({ pathname: '/caixinha', params: { id: String(cx.id) } })}>
-              <Card>
+              <Card style={cx.foto ? { paddingTop: 0, overflow: 'hidden' } : undefined}>
+                {/* foto do objetivo no topo do cartão, com a % por cima */}
+                {cx.foto && (
+                  <View style={{ height: 140, marginHorizontal: -espaco.md, marginBottom: espaco.md }}>
+                    <Image source={{ uri: cx.foto }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                    <LinearGradient colors={['transparent', 'rgba(0,0,0,0.65)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 80 }} />
+                    <View style={{ position: 'absolute', left: espaco.md, right: espaco.md, bottom: 10, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+                      <Texto variante="subtitulo" cor="#fff" numberOfLines={1} style={{ flex: 1 }}>
+                        {cx.nome}
+                      </Texto>
+                      <Texto variante="titulo" cor="#fff">
+                        {pct}%
+                      </Texto>
+                    </View>
+                  </View>
+                )}
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: espaco.md }}>
                   <IconeCirculo icone={cx.icone} cor={cx.cor} tamanho={46} suave />
                   <View style={{ flex: 1 }}>

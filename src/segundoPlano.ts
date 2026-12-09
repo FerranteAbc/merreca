@@ -8,6 +8,7 @@ import { aplicarChaveDoBanco } from './db/cifra';
 import { importarPendentes, montarSugestoes, pendentesNativas } from './db/importarNotificacoes';
 import { avisarLancamentosNoCelular, avisarParaConfirmar, reagendarAvisos } from './utils/notificacoes';
 import { avisarMudancaDeDados } from './utils/recarregar';
+import { atualizarWidget } from './widget/tarefa';
 
 export const TAREFA_IMPORTAR = 'MerrecaImportar';
 
@@ -27,7 +28,10 @@ async function importarEmSegundoPlano() {
       await avisarParaConfirmar(db, boletos.map((b) => ({ descricao: b.titulo, valor: b.valor })));
       await reagendarAvisos(db); // lembrete na véspera do vencimento
     }
-    if (lidas.length || boletos.length) avisarMudancaDeDados(); // se o app estiver aberto, as telas se atualizam
+    if (lidas.length || boletos.length) {
+      avisarMudancaDeDados(); // se o app estiver aberto, as telas se atualizam
+      await atualizarWidget(db);
+    }
 
     // valor alto: avisa uma vez para você decidir no Leitor
     const { sugestoes } = await montarSugestoes(db, pendentesNativas());

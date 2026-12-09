@@ -398,12 +398,17 @@ export type Caixinha = {
   ativa: number;
   guardado_centavos: number;
   primeiro_deposito: string | null;
+  foto: string | null;
 };
 
 const SQL_CAIXINHAS = `
   SELECT cx.*, COALESCE((SELECT SUM(valor_centavos) FROM caixinha_movimentos m WHERE m.caixinha_id = cx.id), 0) AS guardado_centavos,
          (SELECT MIN(data) FROM caixinha_movimentos m WHERE m.caixinha_id = cx.id AND m.valor_centavos > 0) AS primeiro_deposito
     FROM caixinhas cx`;
+
+export function definirFotoCaixinha(db: SQLiteDatabase, id: number, foto: string | null) {
+  return db.runAsync('UPDATE caixinhas SET foto = ? WHERE id = ?', [foto, id]);
+}
 
 export function listarCaixinhas(db: SQLiteDatabase) {
   return db.getAllAsync<Caixinha>(`${SQL_CAIXINHAS} WHERE cx.ativa = 1 ORDER BY cx.id`);

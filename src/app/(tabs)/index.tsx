@@ -26,6 +26,7 @@ import {
 import { espaco, fonte, raio, sombraSuave, useDinheiro, useTema } from '../../tema';
 import { totalAReceber, type Vencimento } from '../../db/extras';
 import { itensDaAgenda } from '../../db/agenda';
+import { destaquesDaHome, type Destaque } from '../../db/destaques';
 import { obterFundo } from '../../tema/fundos';
 import { FundoGradiente } from '../../components/FundoGradiente';
 import { Avatar } from '../../components/Avatar';
@@ -64,6 +65,7 @@ export default function TelaInicio() {
   const [aReceber, setAReceber] = useState(0);
   const [notas, setNotas] = useState<{ mes: string; nota: Nota }[]>([]);
   const [naoLidos, setNaoLidos] = useState(0);
+  const [paraVoce, setParaVoce] = useState<Destaque[]>([]);
   const { disfarce } = useModo();
 
   useFocoEDados(
@@ -84,6 +86,7 @@ export default function TelaInicio() {
         setAReceber(await totalAReceber(db));
         setNotas(await evolucaoComNotas(db, 6));
         setNaoLidos(await contarNaoLidos(db, { disfarce }));
+        setParaVoce(await destaquesDaHome(db, disfarce));
       })();
     }, [db, anoMes, disfarce]),
   );
@@ -266,6 +269,32 @@ export default function TelaInicio() {
             })()}
           </Tocavel>
         </Animated.View>
+      )}
+
+      {/* Para você: desafio, gasto fora do normal, backup, assinaturas */}
+      {paraVoce.length > 0 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -espaco.md, marginTop: espaco.sm }} contentContainerStyle={{ paddingHorizontal: espaco.md, gap: 10 }}>
+          {paraVoce.map((d, i) => (
+            <Animated.View key={d.id} entering={FadeInDown.delay(240 + i * 60).duration(300)}>
+              <Tocavel vibrar escala={0.96} onPress={() => router.push(d.rota as never)} style={{ width: 210, minHeight: 112, borderRadius: raio.lg, padding: 14, backgroundColor: c.card, borderWidth: 1, borderColor: d.cor + '55', justifyContent: 'space-between', overflow: 'hidden' }}>
+                <View pointerEvents="none" style={{ position: 'absolute', right: -14, bottom: -18, transform: [{ rotate: '-14deg' }], opacity: 0.12 }}>
+                  <Icone nome={d.icone} size={80} color={d.cor} />
+                </View>
+                <View style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: d.cor + '26', alignItems: 'center', justifyContent: 'center' }}>
+                  <Icone nome={d.icone} size={19} color={d.cor} />
+                </View>
+                <View style={{ marginTop: 8 }}>
+                  <Texto variante="forte" numberOfLines={1}>
+                    {d.titulo}
+                  </Texto>
+                  <Texto variante="legenda" numberOfLines={2} style={{ lineHeight: 16 }}>
+                    {d.texto}
+                  </Texto>
+                </View>
+              </Tocavel>
+            </Animated.View>
+          ))}
+        </ScrollView>
       )}
 
       {/* Próximos vencimentos */}

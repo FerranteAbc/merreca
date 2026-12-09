@@ -8,6 +8,7 @@ import { Texto } from '../components/Texto';
 import { mostrarToast } from '../components/Toast';
 import { Botao, Card, Icone, Segmentado } from '../components/ui';
 import { abrirBackup, gerarBackup, restaurarBackup } from '../db/backup';
+import { definirAjuste } from '../db/banco';
 import { espaco, fonte, raio, useTema } from '../tema';
 import { dataISO } from '../utils/formato';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
@@ -50,6 +51,7 @@ export default function TelaBackup() {
       await Sharing.shareAsync(arquivo.uri, { dialogTitle: 'Salvar backup', mimeType: 'application/octet-stream' });
       setSenha('');
       setConfirmacao('');
+      await definirAjuste(db, 'ultimoBackup', dataISO(new Date()));
       mostrarToast('Backup gerado');
     } catch (e) {
       Alert.alert('Não foi possível gerar o backup', e instanceof Error ? e.message : '');

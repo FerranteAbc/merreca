@@ -74,6 +74,12 @@ O app **não tem servidor nem faz chamadas de rede**: não há API, conta, login
 
 - **Contatos (1.10):** a permissão de contatos é pedida só ao tocar no botão de contatos. O app guarda apenas o nome e o telefone da pessoa escolhida, na tabela `pessoas` (cifrada como o resto). `WRITE_CONTACTS` fica bloqueada no manifesto.
 
+- **1.11:**
+  - O widget fica na tela inicial, fora do bloqueio do app. Por isso esconde os valores sempre que o bloqueio ou "ocultar valores" estiver ligado, e nunca mostra dados do modo disfarce.
+  - O arquivo do modo casal é cifrado com AES-256-GCM e chave derivada do código combinado (scrypt N=2^15).
+  - Na importação, cada campo é validado (uid hexadecimal, data, valor inteiro positivo, tamanhos), com no máximo 5.000 itens e arquivo de até 5 MB.
+  - O código fica só no banco cifrado e não vai junto com o arquivo.
+
 ### Riscos residuais (aceitos)
 
 - A fila do leitor de notificações fica em `SharedPreferences` sem cifra até o app abrir. Ela guarda apenas o texto das notificações de banco, dentro da área privada do app, e é apagada ao importar.

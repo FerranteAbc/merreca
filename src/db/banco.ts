@@ -93,7 +93,7 @@ export type Orcamento = {
 // PRAGMA user_version guarda em que versão o banco está. Cada bloco "if (versao < N)"
 // roda uma vez só, então quem já tem dados não perde nada ao atualizar o app.
 
-export const VERSAO_ATUAL = 11;
+export const VERSAO_ATUAL = 12;
 
 export async function migrarBanco(db: SQLiteDatabase) {
   await db.execAsync('PRAGMA foreign_keys = ON;');
@@ -394,6 +394,44 @@ export async function migrarBanco(db: SQLiteDatabase) {
       `);
     });
   }
+
+  if (versao < 12) {
+    // v1.11: foto da caixinha, lista de compras, desafios semanais e gastos do casal
+    await db.withTransactionAsync(async () => {
+      const cols = await db.getAllAsync<{ name: string }>('PRAGMA table_info(caixinhas)');
+      if (!cols.some((c) => c.name === 'foto')) await db.execAsync('ALTER TABLE caixinhas ADD COLUMN foto TEXT;');
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS lista_compras (
+          id             INTEGER PRIMARY KEY AUTOINCREMENT,
+          nome           TEXT NOT NULL,
+          quantidade     INTEGER NOT NULL DEFAULT 1 CHECK (quantidade > 0),
+          preco_centavos INTEGER CHECK (preco_centavos IS NULL OR preco_centavos >= 0),
+          comprado       INTEGER NOT NULL DEFAULT 0,
+          criado_em      TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        );
+        CREATE TABLE IF NOT EXISTS desafios (
+          id      INTEGER PRIMARY KEY AUTOINCREMENT,
+          tipo    TEXT NOT NULL,
+          alvo    TEXT,            -- categoria (id) ou teto em centavos, conforme o tipo
+          inicio  TEXT NOT NULL,   -- AAAA-MM-DD
+          fim     TEXT NOT NULL,
+          status  TEXT NOT NULL DEFAULT 'andamento' CHECK (status IN ('andamento', 'ganhou', 'perdeu', 'desistiu'))
+        );
+        CREATE TABLE IF NOT EXISTS casal_gastos (
+          uid            TEXT PRIMARY KEY,   -- igual nos dois celulares (para não duplicar ao importar)
+          data           TEXT NOT NULL,
+          valor_centavos INTEGER NOT NULL CHECK (valor_centavos > 0),
+          descricao      TEXT NOT NULL,
+          categoria      TEXT,
+          pagou          TEXT NOT NULL CHECK (pagou IN ('eu', 'parceiro')),
+          transacao_id   INTEGER REFERENCES transacoes(id) ON DELETE SET NULL,
+          acertado       INTEGER NOT NULL DEFAULT 0,
+          criado_em      TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        );
+        PRAGMA user_version = 12;
+      `);
+    });
+  }
 }
 
 // ---------- Ajustes ----------
@@ -686,8 +724,11 @@ export async function apagarDados(db: SQLiteDatabase) {
       DELETE FROM patrimonio_historico;
       DELETE FROM agenda;
       DELETE FROM pessoas;
+      DELETE FROM lista_compras;
+      DELETE FROM desafios;
+      DELETE FROM casal_gastos;
       UPDATE contas SET saldo_inicial_centavos = 0;
-      DELETE FROM ajustes WHERE chave IN ('nome', 'bloqueio', 'ocultarValores', 'fotoPerfil', 'alertasLidos', 'importadosBanco', 'convidouLeitor', 'tratamento', 'leitorAutomatico', 'avisoRetrospectiva', 'agendaSincronizar', 'agendaCalendario', 'agendaCalendarioNome', 'agendaEventos', 'agendaLerCelular', 'avisadasConfirmar', 'limpouCotacao', 'conquistas', 'moldura', 'testador', 'sessaoEncerrada', 'pediuAvisos');
+      DELETE FROM ajustes WHERE chave IN ('nome', 'bloqueio', 'ocultarValores', 'fotoPerfil', 'alertasLidos', 'importadosBanco', 'convidouLeitor', 'tratamento', 'leitorAutomatico', 'avisoRetrospectiva', 'agendaSincronizar', 'agendaCalendario', 'agendaCalendarioNome', 'agendaEventos', 'agendaLerCelular', 'avisadasConfirmar', 'limpouCotacao', 'conquistas', 'moldura', 'testador', 'sessaoEncerrada', 'pediuAvisos', 'assinaturasIgnoradas', 'alertasPadrao', 'ultimoBackup', 'casalNome', 'casalCodigo', 'casalUltimoEnvio');
     `);
   });
 }

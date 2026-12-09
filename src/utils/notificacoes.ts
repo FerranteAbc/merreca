@@ -2,7 +2,8 @@
 import * as Notifications from 'expo-notifications';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { Platform } from 'react-native';
-import { obterAjustes } from '../db/banco';
+import { gerarAlertas } from '../db/alertas';
+import { definirAjuste, obterAjustes } from '../db/banco';
 import { listarRecorrentes } from '../db/extras';
 import { dataISO, formatarReais, nomeDoMes } from './formato';
 import { lerTratamento, mensagemResenha, mensagemRetrospectiva } from './tratamento';
@@ -101,6 +102,21 @@ export async function reagendarAvisos(db: SQLiteDatabase) {
         if (quando <= agora0) continue;
         await Notifications.scheduleNotificationAsync({
           content: { title: `${l.tipo === 'boleto' ? '🧾' : '🔔'} ${titulo}`, body: l.tipo === 'boleto' ? 'Pagou? Toque e marque na Agenda.' : 'Toque para ver na Agenda.', data: { url: '/agenda' } },
+          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: quando, ...canal },
+        });
+      }
+    }
+
+    // lembrete do backup mensal: dia 5, às 19:07, se o último backup já terá mais de 25 dias
+    {
+      const agoraB = new Date();
+      let quando = new Date(agoraB.getFullYear(), agoraB.getMonth(), 5, 19, 7);
+      if (quando <= agoraB) quando = new Date(agoraB.getFullYear(), agoraB.getMonth() + 1, 5, 19, 7);
+      const ultimo = ajustes.ultimoBackup ? new Date(ajustes.ultimoBackup + 'T12:00:00') : null;
+      const temDados = ((await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM transacoes'))?.n ?? 0) >= 10;
+      if (temDados && (!ultimo || quando.getTime() - ultimo.getTime() > 25 * 86_400_000)) {
+        await Notifications.scheduleNotificationAsync({
+          content: { title: '🔐 Hora do backup do mês', body: 'Leva 1 minuto: gere o backup cifrado e salve no Drive. Se trocar de celular, não perde nada.', data: { url: '/backup' } },
           trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: quando, ...canal },
         });
       }
@@ -218,4 +234,30 @@ export async function avisarParaConfirmar(db: SQLiteDatabase, itens: { descricao
   } catch {
     // é só um aviso
   }
+}
+
+/** Gasto fora do normal (ex.: delivery 3x maior que o normal na semana): um aviso por item por semana. */
+export async function avisarForaDoPadrao(db: SQLiteDatabase) {
+  if (!(await Notifications.getPermissionsAsync()).granted) return;
+  const aj = await obterAjustes(db);
+  let vistos: string[] = [];
+  try {
+    vistos = JSON.parse(aj.alertasPadrao ?? '[]');
+  } catch {
+    vistos = [];
+  }
+  const novos = (await gerarAlertas(db, { disfarce: false })).filter((a) => a.tipo === 'padrao' && !vistos.includes(a.id)).slice(0, 2);
+  if (!novos.length) return;
+  for (const a of novos) {
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: `👀 ${a.titulo}`,
+        body: aj.ocultarValores === '1' ? 'Toque para ver os detalhes.' : a.texto,
+        data: { url: '/notificacoes' },
+        ...(Platform.OS === 'android' ? { channelId: CANAL_LANCAMENTOS } : {}),
+      },
+      trigger: null,
+    });
+  }
+  await definirAjuste(db, 'alertasPadrao', JSON.stringify([...novos.map((a) => a.id), ...vistos].slice(0, 60)));
 }

@@ -446,6 +446,10 @@ export default function TelaAjustes() {
       <Opcao icone="wallet-outline" texto="Contas e cartões" onPress={() => router.push('/contas')} />
       <Opcao icone="account-cash-outline" texto="Quem me deve" onPress={() => router.push('/dividas')} />
       <Opcao icone="bell-ring-outline" texto="Compras dos bancos" detalhe="Lança sozinho o que o Nubank e outros avisam" onPress={() => router.push('/leitor')} />
+      <Opcao icone="home-heart" texto="Modo casal" detalhe="Gastos da casa divididos, sem servidor" onPress={() => router.push('/casal')} />
+      <Opcao icone="flag-checkered" texto="Desafios da semana" onPress={() => router.push('/desafios')} />
+      <Opcao icone="cart-outline" texto="Lista de compras" detalhe="Ligada ao limite do Mercado" onPress={() => router.push('/lista-compras')} />
+      <Opcao icone="repeat" texto="Assinaturas" detalhe="Gastos que se repetem todo mês" onPress={() => router.push('/assinaturas')} />
       <Opcao icone="airplane" texto="Viagens e eventos" detalhe="Orçamento, datas e quanto custou" onPress={() => router.push('/eventos')} />
       <Opcao icone="bullseye-arrow" texto="Limites por categoria" onPress={() => router.push('/limites')} />
       <Opcao icone="piggy-bank-outline" texto="Caixinhas" onPress={() => router.push('/caixinhas')} />

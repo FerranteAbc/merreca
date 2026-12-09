@@ -1,14 +1,15 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Alert, TextInput, View } from 'react-native';
+import { Alert, Image, TextInput, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { Texto } from '../components/Texto';
 import { Tocavel } from '../components/Tocavel';
 import { mostrarToast } from '../components/Toast';
-import { Botao, Card, IconeCirculo, SeletorIconeCor } from '../components/ui';
+import { Botao, Card, Icone, IconeCirculo, SeletorIconeCor } from '../components/ui';
 import { PALETA } from '../constants/categorias';
-import { excluirCaixinha, obterCaixinha, salvarCaixinha } from '../db/extras';
+import { definirFotoCaixinha, excluirCaixinha, obterCaixinha, salvarCaixinha } from '../db/extras';
+import { apagarFotoCaixinha, escolherFotoCaixinha } from '../utils/fotoCaixinha';
 import { espaco, fonte, raio, useTema } from '../tema';
 import { deslocarMes, mesAtual, nomeDoMes, textoParaCentavos } from '../utils/formato';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
@@ -27,6 +28,8 @@ export default function TelaCaixinha() {
   const [prazo, setPrazo] = useState<string | null>(null);
   const [icone, setIcone] = useState(ICONES_CAIXINHA[0]);
   const [cor, setCor] = useState(PALETA[4]);
+  const [foto, setFoto] = useState<string | null>(null);
+  const [fotoOriginal, setFotoOriginal] = useState<string | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -37,6 +40,8 @@ export default function TelaCaixinha() {
       setPrazo(cx.prazo);
       setIcone(cx.icone);
       setCor(cx.cor);
+      setFoto(cx.foto);
+      setFotoOriginal(cx.foto);
     });
   }, [db, id]);
 
@@ -44,7 +49,9 @@ export default function TelaCaixinha() {
     const centavos = textoParaCentavos(meta);
     if (!nome.trim()) return Alert.alert('Dê um nome', 'Ex.: Viagem, Reserva de emergência');
     if (centavos === null) return Alert.alert('Qual a meta?', 'Digite um valor como 3.000,00');
-    await salvarCaixinha(db, { id, nome, icone, cor, meta: centavos, prazo });
+    const salvo = await salvarCaixinha(db, { id, nome, icone, cor, meta: centavos, prazo });
+    await definirFotoCaixinha(db, salvo, foto);
+    if (fotoOriginal && fotoOriginal !== foto) apagarFotoCaixinha(fotoOriginal);
     mostrarToast(id ? 'Caixinha atualizada' : 'Caixinha criada');
     router.back();
   }
@@ -58,6 +65,7 @@ export default function TelaCaixinha() {
         style: 'destructive',
         onPress: async () => {
           await excluirCaixinha(db, id);
+          apagarFotoCaixinha(fotoOriginal);
           router.back();
         },
       },
@@ -70,6 +78,48 @@ export default function TelaCaixinha() {
   return (
     <KeyboardAwareScrollView bottomOffset={24} contentContainerStyle={{ padding: espaco.md, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
       <Stack.Screen options={{ title: id ? 'Editar caixinha' : 'Nova caixinha' }} />
+
+      {/* foto do objetivo: aparece grande no cartão da caixinha */}
+      <Tocavel
+        onPress={async () => {
+          const nova = await escolherFotoCaixinha();
+          if (!nova) return;
+          if (foto && foto !== fotoOriginal) apagarFotoCaixinha(foto);
+          setFoto(nova);
+        }}
+        style={{ height: 150, borderRadius: raio.lg, overflow: 'hidden', marginBottom: espaco.md, backgroundColor: cor + '22', borderWidth: foto ? 0 : 1.5, borderStyle: 'dashed', borderColor: cor, alignItems: 'center', justifyContent: 'center' }}
+      >
+        {foto ? (
+          <>
+            <Image source={{ uri: foto }} style={{ position: 'absolute', width: '100%', height: '100%' }} resizeMode="cover" />
+            <View style={{ position: 'absolute', right: 10, bottom: 10, flexDirection: 'row', gap: 8 }}>
+              <View style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: raio.total, backgroundColor: 'rgba(0,0,0,0.55)' }}>
+                <Texto variante="legenda" cor="#fff" style={{ fontFamily: fonte.negrito }}>
+                  Trocar foto
+                </Texto>
+              </View>
+              <Tocavel
+                onPress={() => {
+                  if (foto !== fotoOriginal) apagarFotoCaixinha(foto);
+                  setFoto(null);
+                }}
+                style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: raio.total, backgroundColor: 'rgba(0,0,0,0.55)' }}
+              >
+                <Texto variante="legenda" cor="#fff" style={{ fontFamily: fonte.negrito }}>
+                  Tirar
+                </Texto>
+              </Tocavel>
+            </View>
+          </>
+        ) : (
+          <>
+            <Icone nome="image-plus" size={32} color={cor} />
+            <Texto variante="legenda" cor={cor} style={{ marginTop: 6, fontFamily: fonte.negrito }}>
+              Foto do objetivo (opcional)
+            </Texto>
+          </>
+        )}
+      </Tocavel>
 
       <Card style={{ alignItems: 'center', paddingVertical: espaco.lg }}>
         <Animated.View key={icone + cor} entering={FadeIn.duration(200)}>

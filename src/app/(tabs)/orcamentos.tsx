@@ -17,6 +17,10 @@ type Secao = 'limites' | 'caixinhas' | 'fixos';
 
 const FERRAMENTAS = [
   { titulo: 'Agenda', texto: 'Boletos e vencimentos', icone: 'calendar-check-outline', cor: '#F05252', rota: '/agenda' },
+  { titulo: 'Desafios', texto: '7 dias, 1 meta', icone: 'flag-checkered', cor: '#22B585', rota: '/desafios' },
+  { titulo: 'Casal', texto: 'Gastos da casa', icone: 'home-heart', cor: '#FF4FA3', rota: '/casal' },
+  { titulo: 'Mercado', texto: 'Lista de compras', icone: 'cart-outline', cor: '#F5A524', rota: '/lista-compras' },
+  { titulo: 'Assinaturas', texto: 'O que se repete', icone: 'repeat', cor: '#7B2FF7', rota: '/assinaturas' },
   { titulo: 'Patrimônio', texto: 'Bens e investimentos', icone: 'bank-outline', cor: '#22B585', rota: '/patrimonio' },
   { titulo: 'Simuladores', texto: 'Faça as contas', icone: 'calculator-variant-outline', cor: '#4F9DFF', rota: '/simuladores' },
   { titulo: 'Viagens', texto: 'Orçamento e datas', icone: 'airplane', cor: '#F5A524', rota: '/eventos' },
