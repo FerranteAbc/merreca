@@ -90,6 +90,11 @@ O build é feito na nuvem da Expo (EAS Build), de graça. Não precisa de Androi
 - Permissões desnecessárias bloqueadas (microfone, armazenamento externo, sobreposição de tela)
 - Ícone e nome próprios na tela do celular
 
+## Novidades da versão 1.6.2
+
+- **Convite para ativar a leitura:** na primeira abertura (uma vez só), uma tela explica o que é lido e leva direto para "Acesso a notificações" do Android. Ao voltar com a chave ligada, o app confirma sozinho
+- **Aviso no celular:** quando compras dos bancos são lançadas, aparece uma notificação "Compra do Nubank registrada"; tocar abre o lançamento. Na tela bloqueada o conteúdo fica oculto, e com "ocultar valores" ligado o valor não aparece
+
 ## Novidades da versão 1.6.1
 
 - **Final do cartão:** em cada conta ou cartão dá para informar os 4 últimos números. Se a notificação (do banco ou da Google Carteira) citar "final 1649" ou "•••• 1649", a compra vai para essa conta, mesmo que outro app tenha avisado

@@ -79,3 +79,43 @@ export async function reagendarAvisos(db: SQLiteDatabase) {
     // no Expo Go alguns recursos de notificação podem não estar disponíveis: o app segue normal
   }
 }
+
+const CANAL_LANCAMENTOS = 'lancamentos';
+
+/**
+ * Aviso no próprio celular quando compras lidas dos bancos são lançadas.
+ * Na tela bloqueada o Android mostra só "Merreca" (visibilidade privada); com "ocultar valores"
+ * ligado, o valor não aparece nem com o celular desbloqueado.
+ */
+export async function avisarLancamentosNoCelular(
+  db: SQLiteDatabase,
+  lidas: { tid: number; banco: string; descricao: string; valor: number; tipo: 'despesa' | 'renda' }[],
+) {
+  if (!lidas.length) return;
+  try {
+    if (!(await Notifications.getPermissionsAsync()).granted) return;
+    const ocultar = (await obterAjustes(db)).ocultarValores === '1';
+    if (Platform.OS === 'android') {
+      /* eslint-disable import/namespace -- enums vêm de um export * que o plugin não enxerga */
+      await Notifications.setNotificationChannelAsync(CANAL_LANCAMENTOS, {
+        name: 'Compras lançadas',
+        importance: Notifications.AndroidImportance.DEFAULT,
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
+      });
+      /* eslint-enable import/namespace */
+    }
+    const valor = (v: number) => (ocultar ? '' : ` · ${formatarReais(v)}`);
+    const um = lidas.length === 1 ? lidas[0] : null;
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: um ? `${um.tipo === 'renda' ? 'Entrada' : 'Compra'} do ${um.banco} registrada` : `${lidas.length} lançamentos dos bancos registrados`,
+        body: um ? `${um.descricao}${valor(um.valor)}` : lidas.slice(0, 4).map((l) => `${l.descricao}${valor(l.valor)}`).join('\n'),
+        data: { url: um ? `/transacao?id=${um.tid}` : '/notificacoes' },
+        ...(Platform.OS === 'android' ? { channelId: CANAL_LANCAMENTOS } : {}),
+      },
+      trigger: null,
+    });
+  } catch {
+    // aviso é só um extra: se falhar, o lançamento já foi feito
+  }
+}

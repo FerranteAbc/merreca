@@ -1,14 +1,17 @@
-import { Redirect } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { mostrarToast } from '../../components/Toast';
 import { gerarRecorrentes } from '../../db/extras';
-import { reagendarAvisos } from '../../utils/notificacoes';
+import { avisarLancamentosNoCelular, reagendarAvisos } from '../../utils/notificacoes';
+import * as Notifications from 'expo-notifications';
 import { avisarMudancaDeDados } from '../../utils/recarregar';
 import { limparComprovantesOrfaos } from '../../utils/comprovante';
 import { registrarFotoDoMes, resumoPatrimonio } from '../../db/patrimonio';
 import { importarPendentes } from '../../db/importarNotificacoes';
+import { LeitorNotificacoes } from '../../../modules/leitor-notificacoes';
+import { obterAjustes } from '../../db/banco';
 import { useModo } from '../../seguranca/modo';
 import { Tabs } from 'expo-router/tabs';
 import { BarraAbas } from '../../components/BarraAbas';
@@ -33,10 +36,17 @@ export default function TabsLayout() {
             ? `${lidas[0].tipo === 'renda' ? 'Entrada' : 'Compra'} do ${lidas[0].banco} lançada: ${lidas[0].descricao}`
             : `${lidas.length} lançamentos dos bancos adicionados`,
         );
+      if (lidas.length) avisarLancamentosNoCelular(db, lidas);
       if (n > 0 || lidas.length) avisarMudancaDeDados(); // atualiza início, extrato e fatura na hora
     };
     lancar();
     reagendarAvisos(db);
+    // convite único para ligar a leitura das notificações (só no APK, fora do disfarce)
+    if (!disfarce && LeitorNotificacoes && !LeitorNotificacoes.temPermissao()) {
+      obterAjustes(db).then((a) => {
+        if (a.convidouLeitor !== '1') setTimeout(() => router.push('/permissao-leitor'), 1200);
+      });
+    }
     if (!disfarce) limparComprovantesOrfaos(db).catch(() => {});
     // uma foto do patrimônio por mês, para o gráfico de evolução
     resumoPatrimonio(db).then((r) => (r.ativos || r.passivos ? registrarFotoDoMes(db, r.liquido) : undefined)).catch(() => {});
@@ -44,7 +54,15 @@ export default function TabsLayout() {
     const sub = AppState.addEventListener('change', (estado) => {
       if (estado === 'active') lancar();
     });
-    return () => sub.remove();
+    // tocar no aviso "compra registrada" abre o lançamento
+    const toque = Notifications.addNotificationResponseReceivedListener((r) => {
+      const url = r.notification.request.content.data?.url;
+      if (typeof url === 'string' && url.startsWith('/')) router.push(url as never);
+    });
+    return () => {
+      sub.remove();
+      toque.remove();
+    };
   }, [db, nome, disfarce]);
 
   // Primeira vez abrindo o app: vai para a tela de boas-vindas

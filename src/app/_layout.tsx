@@ -75,6 +75,7 @@ function Navegacao() {
         <Stack.Screen name="anual" options={{ headerShown: false }} />
         <Stack.Screen name="seguranca" options={{ title: 'Segurança' }} />
         <Stack.Screen name="leitor" options={{ title: 'Compras dos bancos' }} />
+        <Stack.Screen name="permissao-leitor" options={{ headerShown: false, presentation: 'modal' }} />
         <Stack.Screen name="eventos" options={{ title: 'Viagens e eventos' }} />
         <Stack.Screen name="evento" options={{ title: 'Evento' }} />
         <Stack.Screen name="categorias" options={{ title: 'Categorias' }} />

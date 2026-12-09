@@ -14,6 +14,7 @@ import { useModo } from '../seguranca/modo';
 import { espaco, raio, useDinheiro, useTema } from '../tema';
 import { formatarData } from '../utils/formato';
 import { avisarMudancaDeDados } from '../utils/recarregar';
+import { pedirPermissao } from '../utils/notificacoes';
 
 export default function TelaLeitor() {
   const db = useSQLiteContext();
@@ -85,7 +86,10 @@ export default function TelaLeitor() {
           texto={permissao ? 'Abrir configurações do Android' : 'Liberar acesso'}
           icone="cog-outline"
           variante={permissao ? 'secundario' : undefined}
-          onPress={() => LeitorNotificacoes!.abrirConfiguracao()}
+          onPress={async () => {
+            await pedirPermissao(); // aviso "compra registrada" no celular
+            LeitorNotificacoes!.abrirConfiguracao();
+          }}
         />
       </Card>
 
