@@ -152,37 +152,51 @@ export default function TelaSeguranca() {
         </Animated.View>
       )}
 
-      <Secao titulo="PIN do app" />
-      {pinApp ? (
-        <>
-          <Opcao icone="dialpad" texto="Trocar PIN do app" detalhe="Pedido na tela de bloqueio, junto com a digital" onPress={() => criar('app')} />
-          <Opcao icone="lock-remove-outline" texto="Remover PIN do app" perigo onPress={() => remover('app')} />
-        </>
+      {disfarce ? (
+        // no disfarce, nada aqui pode mostrar que existe outro PIN nem permitir trocar o verdadeiro
+        <Card>
+          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+            <Icone nome="dialpad" size={22} color={c.texto} />
+            <Texto variante="corpo" style={{ flex: 1 }}>
+              PIN do app ativo.
+            </Texto>
+          </View>
+        </Card>
       ) : (
-        <Opcao icone="dialpad" texto="Criar PIN do app" detalhe="Para desbloquear sem a digital (de 4 a 6 números)" onPress={() => criar('app')} />
-      )}
+        <>
+        <Secao titulo="PIN do app" />
+        {pinApp ? (
+          <>
+            <Opcao icone="dialpad" texto="Trocar PIN do app" detalhe="Pedido na tela de bloqueio, junto com a digital" onPress={() => criar('app')} />
+            <Opcao icone="lock-remove-outline" texto="Remover PIN do app" perigo onPress={() => remover('app')} />
+          </>
+        ) : (
+          <Opcao icone="dialpad" texto="Criar PIN do app" detalhe="Para desbloquear sem a digital (de 4 a 6 números)" onPress={() => criar('app')} />
+        )}
 
-      <Secao titulo="PIN de disfarce" />
-      <Card>
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Icone nome="incognito" size={22} color={c.texto} />
-          <Texto variante="corpo" style={{ flex: 1, lineHeight: 21 }}>
-            Se alguém te obrigar a abrir o app, digite o PIN de disfarce: ele abre um Merreca vazio, sem nenhum dos seus lançamentos. Seus dados continuam guardados e voltam com o PIN verdadeiro ou a digital.
-          </Texto>
-        </View>
-      </Card>
-      {pinDisfarce ? (
-        <>
-          <Opcao icone="incognito" texto="Trocar PIN de disfarce" onPress={() => criar('disfarce')} />
-          <Opcao icone="incognito-off" texto="Remover PIN de disfarce" perigo onPress={() => remover('disfarce')} />
+        <Secao titulo="PIN de disfarce" />
+        <Card>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Icone nome="incognito" size={22} color={c.texto} />
+            <Texto variante="corpo" style={{ flex: 1, lineHeight: 21 }}>
+              Se alguém te obrigar a abrir o app, digite o PIN de disfarce: ele abre um Merreca vazio, sem nenhum dos seus lançamentos. Seus dados continuam guardados e voltam com o PIN verdadeiro ou a digital.
+            </Texto>
+          </View>
+        </Card>
+        {pinDisfarce ? (
+          <>
+            <Opcao icone="incognito" texto="Trocar PIN de disfarce" onPress={() => criar('disfarce')} />
+            <Opcao icone="incognito-off" texto="Remover PIN de disfarce" perigo onPress={() => remover('disfarce')} />
+          </>
+        ) : (
+          <Opcao
+            icone="incognito"
+            texto="Criar PIN de disfarce"
+            detalhe={pinApp ? 'Precisa ser diferente do PIN do app' : 'Crie o PIN do app primeiro'}
+            onPress={pinApp ? () => criar('disfarce') : undefined}
+          />
+        )}
         </>
-      ) : (
-        <Opcao
-          icone="incognito"
-          texto="Criar PIN de disfarce"
-          detalhe={pinApp ? 'Precisa ser diferente do PIN do app' : 'Crie o PIN do app primeiro'}
-          onPress={pinApp ? () => criar('disfarce') : undefined}
-        />
       )}
 
       <Secao titulo="Registro de acessos" />

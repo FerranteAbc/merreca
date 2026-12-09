@@ -30,6 +30,7 @@ import { espaco, fonte, raio, useTema } from '../tema';
 import { excluirParcelas, registrarLancamento } from '../db/extras';
 import { listarEventos, type Evento } from '../db/eventos';
 import { escolherComprovante } from '../utils/comprovante';
+import { useModo } from '../seguranca/modo';
 import { dataISO, formatarData, formatarReais, textoParaCentavos } from '../utils/formato';
 
 /** Tamanho do ícone da categoria no topo da etapa do valor (destino da animação). */
@@ -179,6 +180,7 @@ export default function TelaTransacao() {
   const [substituir, setSubstituir] = useState(!!idEdicao);
   const teclado = useTecladoAberto();
   const [digitandoValor, setDigitandoValor] = useState(false);
+  const { disfarce } = useModo();
   const fimDoVoo = useCallback(() => setVoo(null), []);
   // ao tocar na descrição, espera o teclado abrir e rola até o campo, para ele não ficar escondido
   const rolagem = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -274,7 +276,7 @@ export default function TelaTransacao() {
 
   async function anexarFoto() {
     try {
-      const uri = await escolherComprovante();
+      const uri = await escolherComprovante(disfarce);
       if (uri) setComprovante(uri);
     } catch {
       mostrarToast('Não foi possível abrir a galeria', 'erro');

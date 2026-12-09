@@ -11,7 +11,8 @@ const centavosTexto = (c: number) => (c / 100).toFixed(2).replace('.', ',');
  */
 export function celulaCsv(v: string | number | null | undefined) {
   let s = v === null || v === undefined ? '' : String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  // valor em reais ("-25,90") continua número; qualquer outro texto com = + - @ no começo vira texto
+  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(,\d+)?$/.test(s)) s = "'" + s;
   return `"${s.replace(/"/g, '""')}"`;
 }
 

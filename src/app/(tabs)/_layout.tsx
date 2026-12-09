@@ -19,6 +19,7 @@ import { useTema } from '../../tema';
 
 // avisos já abertos (para não abrir a mesma tela de novo quando as abas remontam)
 const respostasAbertas = new Set<string>();
+let lancando = false;
 
 export default function TabsLayout() {
   const { c, nome } = useTema();
@@ -29,18 +30,27 @@ export default function TabsLayout() {
   useEffect(() => {
     if (!nome) return;
     const lancar = async () => {
-      const n = await gerarRecorrentes(db);
-      if (n > 0) mostrarToast(n === 1 ? '1 gasto fixo lançado' : `${n} gastos fixos lançados`);
-      // compras lidas das notificações dos bancos (nunca no modo disfarce)
-      const lidas = disfarce ? [] : await importarPendentes(db).catch(() => []);
-      if (lidas.length)
-        mostrarToast(
-          lidas.length === 1
-            ? `${lidas[0].tipo === 'renda' ? 'Entrada' : 'Compra'} em ${lidas[0].descricao} registrada no ${lidas[0].conta ?? lidas[0].banco}`
-            : `${lidas.length} lançamentos dos bancos adicionados`,
-        );
-      if (lidas.length) avisarLancamentosNoCelular(db, lidas);
-      if (n > 0 || lidas.length) avisarMudancaDeDados(); // atualiza início, extrato e fatura na hora
+      // abrir e voltar para o app rápido podia rodar duas importações juntas e lançar em dobro
+      if (lancando) return;
+      lancando = true;
+      try {
+        const n = await gerarRecorrentes(db);
+        if (n > 0) mostrarToast(n === 1 ? '1 gasto fixo lançado' : `${n} gastos fixos lançados`);
+        // compras lidas das notificações dos bancos (nunca no modo disfarce)
+        const lidas = disfarce ? [] : await importarPendentes(db).catch(() => []);
+        if (lidas.length)
+          mostrarToast(
+            lidas.length === 1
+              ? `${lidas[0].tipo === 'renda' ? 'Entrada' : 'Compra'} em ${lidas[0].descricao} registrada no ${lidas[0].conta ?? lidas[0].banco}`
+              : `${lidas.length} lançamentos dos bancos adicionados`,
+          );
+        if (lidas.length) avisarLancamentosNoCelular(db, lidas);
+        if (n > 0 || lidas.length) avisarMudancaDeDados(); // atualiza início, extrato e fatura na hora
+      } catch {
+        // tenta de novo na próxima vez que o app voltar para a frente
+      } finally {
+        lancando = false;
+      }
     };
     lancar();
     reagendarAvisos(db);
@@ -50,7 +60,7 @@ export default function TabsLayout() {
         if (a.convidouLeitor !== '1') setTimeout(() => router.push('/permissao-leitor'), 1200);
       });
     }
-    if (!disfarce) limparComprovantesOrfaos(db).catch(() => {});
+    limparComprovantesOrfaos(db, disfarce).catch(() => {});
     // uma foto do patrimônio por mês, para o gráfico de evolução
     resumoPatrimonio(db).then((r) => (r.ativos || r.passivos ? registrarFotoDoMes(db, r.liquido) : undefined)).catch(() => {});
     // o app pode ficar aberto em segundo plano de um dia para o outro
@@ -59,7 +69,8 @@ export default function TabsLayout() {
     });
     // tocar no aviso (compra registrada, retrospectiva) abre a tela certa
     const abrir = (r: Notifications.NotificationResponse | null) => {
-      if (!r || respostasAbertas.has(r.notification.request.identifier)) return;
+      // no disfarce, um aviso do banco real não abre nada (o id seria de outro banco)
+      if (!r || disfarce || respostasAbertas.has(r.notification.request.identifier)) return;
       respostasAbertas.add(r.notification.request.identifier);
       const url = r.notification.request.content.data?.url;
       if (typeof url === 'string' && url.startsWith('/')) router.push(url as never);

@@ -16,13 +16,18 @@ Notifications.setNotificationHandler({
   }),
 });
 
-const CANAL = 'lembretes';
+const CANAL = 'lembretes_v2'; // v2: canal novo, privado na tela bloqueada (o Android não muda canais já criados)
 
 export async function pedirPermissao() {
   try {
     if (Platform.OS === 'android') {
-      // eslint-disable-next-line import/namespace -- AndroidImportance vem de um export * que o plugin não enxerga
-      await Notifications.setNotificationChannelAsync(CANAL, { name: 'Lembretes', importance: Notifications.AndroidImportance.DEFAULT });
+      /* eslint-disable import/namespace -- enums vêm de um export * que o plugin não enxerga */
+      await Notifications.setNotificationChannelAsync(CANAL, {
+        name: 'Lembretes',
+        importance: Notifications.AndroidImportance.DEFAULT,
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
+      });
+      /* eslint-enable import/namespace */
     }
     const atual = await Notifications.getPermissionsAsync();
     if (atual.granted) return true;
@@ -59,7 +64,7 @@ export async function reagendarAvisos(db: SQLiteDatabase) {
         await Notifications.scheduleNotificationAsync({
           content: {
             title: `Amanhã: ${r.descricao || r.servico_nome || r.categoria_nome}`,
-            body: `${formatarReais(r.valor_centavos)} sai de ${r.conta_nome}.`,
+            body: ajustes.ocultarValores === '1' ? `Sai de ${r.conta_nome}.` : `${formatarReais(r.valor_centavos)} sai de ${r.conta_nome}.`,
           },
           trigger: { type: Notifications.SchedulableTriggerInputTypes.MONTHLY, day: Math.min(r.dia - 1, 28), hour: 9, minute: 0, ...canal },
         });
@@ -81,14 +86,17 @@ export async function reagendarAvisos(db: SQLiteDatabase) {
     if (ajustes.avisoRetrospectiva !== '0') {
       const agora = new Date();
       const tratamento = lerTratamento(ajustes.tratamento);
-      const proximoDia1 = new Date(agora.getFullYear(), agora.getMonth() + 1, 1, 10, 7);
-      const mesQueAcaba = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, '0')}`;
+      // próximo dia 1º às 10h07 que ainda não passou (pode ser hoje): anuncia o mês anterior a ele
+      const hojeDia1 = new Date(agora.getFullYear(), agora.getMonth(), 1, 10, 7);
+      const proximoDia1 = hojeDia1 > agora ? hojeDia1 : new Date(agora.getFullYear(), agora.getMonth() + 1, 1, 10, 7);
+      const anterior = new Date(proximoDia1.getFullYear(), proximoDia1.getMonth() - 1, 1);
+      const mesQueAcaba = `${anterior.getFullYear()}-${String(anterior.getMonth() + 1).padStart(2, '0')}`;
       const m = mensagemRetrospectiva({ tratamento, nome: ajustes.nome, tipo: 'mes', rotulo: nomeDoMes(mesQueAcaba).split(' ')[0], semente: agora.getMonth() * 7 + 3 });
       await Notifications.scheduleNotificationAsync({
         content: { title: m.titulo, body: m.corpo, data: { url: `/retrospectiva?mes=${mesQueAcaba}` } },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: proximoDia1, ...canal },
       });
-      const anoAlvo = agora.getMonth() === 11 && agora.getDate() >= 20 ? agora.getFullYear() + 1 : agora.getFullYear();
+      const anoAlvo = new Date(agora.getFullYear(), 11, 20, 10, 7) > agora ? agora.getFullYear() : agora.getFullYear() + 1;
       const a = mensagemRetrospectiva({ tratamento, nome: ajustes.nome, tipo: 'ano', rotulo: String(anoAlvo), semente: anoAlvo });
       await Notifications.scheduleNotificationAsync({
         content: { title: a.titulo, body: a.corpo, data: { url: `/retrospectiva?ano=${anoAlvo}` } },

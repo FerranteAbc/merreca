@@ -90,6 +90,27 @@ O build é feito na nuvem da Expo (EAS Build), de graça. Não precisa de Androi
 - Permissões desnecessárias bloqueadas (microfone, armazenamento externo, sobreposição de tela)
 - Ícone e nome próprios na tela do celular
 
+## Novidades da versão 1.7.1
+
+- **Revisão geral de bugs e segurança:**
+  - trava do PIN mais rígida;
+  - bloqueio cobrindo todas as janelas;
+  - modo disfarce sem vazar foto, PIN nem comprovantes;
+  - backup forjado recusado;
+  - lembretes sem valor na tela bloqueada;
+  - CSV com negativos como número.
+  Detalhes em [SEGURANCA.md](SEGURANCA.md).
+- **Leitor de notificações mais preciso:**
+  - "Pix recebido por Fulano" conta como saída;
+  - "Limite disponível" não descarta mais a compra;
+  - lojas com "elo"/"master" no nome não viram crédito;
+  - Banco do Brasil e Mercado Pago acham a conta certa.
+- **Nota mês a mês nova:** a nota aparece num círculo grande ("Sua nota em dezembro foi 26") e cada mês vira uma bolinha que dá para tocar.
+- **Temas novos:**
+  - fundos Arco-íris vivo e Neon cyber (animados);
+  - fundos Arco-íris, Algodão-doce, Fogo e gelo, Meia-noite e Tropical;
+  - cores de destaque vermelho, dourado, lavanda, coral e turquesa.
+
 ## Novidades da versão 1.7
 
 - **Notificações com resenha:** no cadastro (e em Ajustes) você escolhe como quer ser chamado: parceiro, parceira ou pelo nome. Quando uma compra dos bancos é lançada, o celular avisa: "E aí, parceiro! 💸 Sua compra de R$ 5,90 em UBER foi registrada no cartão Nubank. Toque pra ver mais 👀". Dentro do app (sino e aviso rápido) o texto é direto: "Sua compra de R$ 5,90 em UBER foi registrada no cartão Nubank"

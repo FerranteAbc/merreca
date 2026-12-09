@@ -4,13 +4,14 @@ import { Directory, File, Paths } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-const pasta = () => new Directory(Paths.document, 'comprovantes');
+// o modo disfarce usa outra pasta: a limpeza de um nunca apaga as fotos do outro
+const pasta = (disfarce = false) => new Directory(Paths.document, disfarce ? 'comprovantes-disfarce' : 'comprovantes');
 
 /** Abre a galeria e devolve o endereço da cópia guardada no app, ou null se cancelar. */
-export async function escolherComprovante(): Promise<string | null> {
+export async function escolherComprovante(disfarce = false): Promise<string | null> {
   const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: 'images', quality: 0.6 });
   if (r.canceled || !r.assets?.[0]) return null;
-  const dir = pasta();
+  const dir = pasta(disfarce);
   dir.create({ idempotent: true, intermediates: true });
   const destino = new File(dir, `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`);
   await new File(r.assets[0].uri).copy(destino);
@@ -19,7 +20,7 @@ export async function escolherComprovante(): Promise<string | null> {
 
 /** Só aceita caminhos dentro da pasta de comprovantes do app. */
 export function ehComprovanteDoApp(uri: string | null | undefined) {
-  return !!uri && uri.startsWith(pasta().uri) && !uri.includes('..');
+  return !!uri && (uri.startsWith(pasta().uri) || uri.startsWith(pasta(true).uri)) && !uri.includes('..');
 }
 
 /**
@@ -27,8 +28,8 @@ export function ehComprovanteDoApp(uri: string | null | undefined) {
  * ou foto escolhida numa transação que não foi salva). Não roda no modo disfarce,
  * porque aquele banco não conhece as fotos do banco real.
  */
-export async function limparComprovantesOrfaos(db: SQLiteDatabase) {
-  const dir = pasta();
+export async function limparComprovantesOrfaos(db: SQLiteDatabase, disfarce = false) {
+  const dir = pasta(disfarce);
   if (!dir.exists) return 0;
   const usados = new Set(
     (await db.getAllAsync<{ comprovante: string }>('SELECT comprovante FROM transacoes WHERE comprovante IS NOT NULL')).map((x) => x.comprovante),

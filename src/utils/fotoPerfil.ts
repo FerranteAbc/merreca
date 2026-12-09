@@ -15,11 +15,30 @@ export async function escolherFotoPerfil(atual: string | null): Promise<string |
 }
 
 export function apagarFotoPerfil(uri: string | null) {
-  if (!uri) return;
+  if (!uri || !ehFotoDoApp(uri)) return;
   try {
     const f = new File(uri);
     if (f.exists) f.delete();
   } catch {
     // se o arquivo já não existe, não há o que apagar
   }
+}
+
+/** Cópia da foto para o banco de disfarce (arquivo separado). Devolve o endereço ou null. */
+export async function copiarFotoParaDisfarce(uri?: string | null): Promise<string | null> {
+  if (!uri) return null;
+  try {
+    const destino = new File(Paths.document, 'perfil-disfarce.jpg');
+    if (destino.exists) destino.delete();
+    await new File(uri).copy(destino);
+    return destino.uri;
+  } catch {
+    return null;
+  }
+}
+
+/** Só apaga arquivos de foto de perfil criados pelo próprio app (nunca um caminho qualquer). */
+function ehFotoDoApp(uri: string) {
+  const base = Paths.document.uri;
+  return uri.startsWith(base) && /\/perfil-[\w-]+\.jpg$/.test(uri) && !uri.includes('..');
 }

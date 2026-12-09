@@ -57,6 +57,8 @@ export default function TelaLeitor() {
     );
 
   async function adicionar(s: Sugestao) {
+    // a importação automática pode ter lançado esta compra enquanto a tela estava aberta
+    if (!pendentesNativas().some((n) => n.id === s.notificacao.id)) return carregar();
     await registrarSugestao(db, s);
     LeitorNotificacoes!.remover([s.notificacao.id]);
     mostrarToast('Lançado');

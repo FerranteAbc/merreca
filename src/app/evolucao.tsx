@@ -16,6 +16,11 @@ import { useFocoEDados } from '../utils/recarregar';
 type Item = MesEvolucao & { nota: Nota };
 const CirculoAnimado = Animated.createAnimatedComponent(Circle);
 
+const mesLongo = (mes: string) => {
+  const [a, m] = mes.split('-').map(Number);
+  return new Date(a, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long' });
+};
+
 const mesCurto = (mes: string) => {
   const [a, m] = mes.split('-').map(Number);
   return new Date(a, m - 1, 1).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
@@ -51,12 +56,6 @@ function AnelNota({ nota, cor }: { nota: number; cor: string }) {
 function LinhaNotas({ itens, largura, selecionado }: { itens: Item[]; largura: number; selecionado: string }) {
   const { c } = useTema();
   const alt = 90;
-  if (itens.length < 2)
-    return (
-      <Texto variante="legenda" style={{ paddingVertical: espaco.md }}>
-        A linha aparece a partir do segundo mês de uso.
-      </Texto>
-    );
   if (largura === 0) return <View style={{ height: alt }} />;
   const passo = largura / (itens.length - 1);
   const pts = itens.map((x, i) => ({ x: i * passo, y: 8 + (alt - 16) * (1 - x.nota.valor / 100), item: x }));
@@ -150,8 +149,10 @@ export default function TelaEvolucao() {
       <Card indice={1}>
         {atual.nota.partes.map((p, i) => (
           <View key={p.titulo} style={{ marginTop: i ? espaco.md : 0 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
-              <Texto variante="forte">{p.titulo}</Texto>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: espaco.sm, marginBottom: 6 }}>
+              <Texto variante="forte" style={{ flex: 1 }}>
+                {p.titulo}
+              </Texto>
               <Texto variante="forte" cor={c.textoSec}>
                 {p.pontos}/{p.maximo}
               </Texto>
@@ -167,15 +168,63 @@ export default function TelaEvolucao() {
       {/* Nota mês a mês */}
       <TituloSecao texto="Nota mês a mês" />
       <Card indice={2}>
-        <View onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>
-          <LinhaNotas itens={itens} largura={largura} selecionado={atual.mes} />
-        </View>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
-          {itens.map((x) => (
-            <Texto key={x.mes} variante="legenda" style={{ textTransform: 'capitalize', fontFamily: x.mes === atual.mes ? fonte.negrito : fonte.medio }} cor={x.mes === atual.mes ? c.texto : c.textoSec}>
-              {x.nota.valor}
-            </Texto>
-          ))}
+        {/* destaque do mês escolhido */}
+        {(() => {
+          const i = itens.findIndex((x) => x.mes === atual.mes);
+          const antes = i > 0 ? itens[i - 1].nota.valor : null;
+          const dif = antes === null ? null : atual.nota.valor - antes;
+          return (
+            <Animated.View key={atual.mes} entering={FadeIn.duration(250)} style={{ flexDirection: 'row', alignItems: 'center', gap: espaco.md }}>
+              <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: cor + '22', borderWidth: 3, borderColor: cor, alignItems: 'center', justifyContent: 'center' }}>
+                <Texto variante="titulo" cor={cor}>
+                  {atual.nota.valor}
+                </Texto>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Texto variante="forte">
+                  Sua nota em {mesLongo(atual.mes)} {emAndamento ? 'está em' : 'foi'} {atual.nota.valor}
+                </Texto>
+                <Texto variante="legenda" style={{ marginTop: 2 }}>
+                  {ROTULO_FAIXA[atual.nota.faixa]}
+                  {dif === null ? ' · primeiro mês com nota' : dif === 0 ? ' · igual ao mês anterior' : ` · ${dif > 0 ? '+' : '−'}${Math.abs(dif)} pts em relação a ${mesLongo(itens[i - 1].mes)}`}
+                </Texto>
+              </View>
+            </Animated.View>
+          );
+        })()}
+
+        {itens.length > 1 && (
+          <View onLayout={(e) => setLargura(e.nativeEvent.layout.width)} style={{ marginTop: espaco.md }}>
+            <LinhaNotas itens={itens} largura={largura} selecionado={atual.mes} />
+          </View>
+        )}
+
+        {/* uma bolinha por mês: toque para ver a nota daquele mês */}
+        <View style={{ flexDirection: 'row', justifyContent: itens.length > 2 ? 'space-between' : 'flex-start', gap: espaco.sm, marginTop: espaco.md }}>
+          {itens.map((x) => {
+            const ativo = x.mes === atual.mes;
+            const k = corDaFaixa(c, x.nota.faixa);
+            return (
+              <Pressable
+                key={x.mes}
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  setSel(x.mes);
+                }}
+                style={{ alignItems: 'center', gap: 4 }}
+                accessibilityLabel={`Nota de ${mesLongo(x.mes)}: ${x.nota.valor}`}
+              >
+                <View style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 2, borderColor: k, backgroundColor: ativo ? k : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                  <Texto variante="forte" cor={ativo ? '#fff' : k} style={{ fontSize: 13 }}>
+                    {x.nota.valor}
+                  </Texto>
+                </View>
+                <Texto variante="legenda" cor={ativo ? c.texto : c.textoSec} style={{ fontSize: 11, textTransform: 'capitalize', fontFamily: ativo ? fonte.negrito : fonte.medio }}>
+                  {mesCurto(x.mes)}
+                </Texto>
+              </Pressable>
+            );
+          })}
         </View>
       </Card>
 

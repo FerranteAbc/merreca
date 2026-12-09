@@ -68,7 +68,9 @@ export function contaDoBanco(banco: string, credito: boolean, contas: Pick<Conta
     const cartoes = contas.filter((c) => c.tipo === 'cartao');
     return cartoes.length === 1 ? cartoes[0].id : null; // um cartão só: é ele
   }
-  const chave = normalizar(banco).split(' ')[0]; // "nubank", "inter", "itau", "c6"...
+  // "nubank", "inter", "itau", "c6"...; nomes com palavra genérica usam o nome inteiro ("banco do brasil")
+  const palavras = normalizar(banco).split(' ');
+  const chave = ['banco', 'mercado', 'google', 'samsung'].includes(palavras[0]) ? palavras.join(' ') : palavras[0];
   const doBanco = contas.filter((c) => normalizar(c.nome).includes(chave) || (chave === 'nubank' && /\bnu\b/.test(normalizar(c.nome))));
   const preferida = doBanco.find((c) => (credito ? c.tipo === 'cartao' : c.tipo !== 'cartao'));
   return (preferida ?? doBanco[0])?.id ?? null;
@@ -162,7 +164,7 @@ export async function listarImportados(db: SQLiteDatabase): Promise<Importado[]>
 async function anotarImportado(db: SQLiteDatabase, i: Importado) {
   const lista = await listarImportados(db);
   lista.unshift(i);
-  await definirAjuste(db, 'importadosBanco', JSON.stringify(lista.slice(0, 100)));
+  await definirAjuste(db, 'importadosBanco', JSON.stringify(lista.slice(0, 300)));
 }
 
 export async function lancarAutomatico(db: SQLiteDatabase) {

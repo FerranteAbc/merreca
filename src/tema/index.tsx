@@ -92,6 +92,31 @@ export const ACENTOS = {
     escuro: { destaque: '#FFA552', sobreDestaque: '#2B1200', primaria: '#F97316', primariaEscura: '#9A3412' },
     claro: { destaque: '#EA580C', sobreDestaque: '#FFFFFF', primaria: '#EA580C', primariaEscura: '#9A3412' },
   },
+  vermelho: {
+    nome: 'Vermelho',
+    escuro: { destaque: '#FF6B6B', sobreDestaque: '#2B0707', primaria: '#EF4444', primariaEscura: '#7F1D1D' },
+    claro: { destaque: '#DC2626', sobreDestaque: '#FFFFFF', primaria: '#DC2626', primariaEscura: '#991B1B' },
+  },
+  dourado: {
+    nome: 'Dourado',
+    escuro: { destaque: '#F5C542', sobreDestaque: '#2A1F00', primaria: '#D4A017', primariaEscura: '#7A5B00' },
+    claro: { destaque: '#B7860B', sobreDestaque: '#FFFFFF', primaria: '#B7860B', primariaEscura: '#7A5B00' },
+  },
+  lavanda: {
+    nome: 'Lavanda',
+    escuro: { destaque: '#D8B4FE', sobreDestaque: '#1E0B33', primaria: '#A78BFA', primariaEscura: '#5B21B6' },
+    claro: { destaque: '#9333EA', sobreDestaque: '#FFFFFF', primaria: '#9333EA', primariaEscura: '#6B21A8' },
+  },
+  coral: {
+    nome: 'Coral',
+    escuro: { destaque: '#FF8A73', sobreDestaque: '#2E0C05', primaria: '#FB7158', primariaEscura: '#9A3412' },
+    claro: { destaque: '#E85D45', sobreDestaque: '#FFFFFF', primaria: '#E85D45', primariaEscura: '#9A3412' },
+  },
+  turquesa: {
+    nome: 'Turquesa',
+    escuro: { destaque: '#40E0D0', sobreDestaque: '#002B27', primaria: '#06B6D4', primariaEscura: '#155E75' },
+    claro: { destaque: '#0891B2', sobreDestaque: '#FFFFFF', primaria: '#0891B2', primariaEscura: '#155E75' },
+  },
   menta: {
     nome: 'Menta',
     escuro: { destaque: '#5EEAD4', sobreDestaque: '#042F2B', primaria: '#14B8A6', primariaEscura: '#115E59' },

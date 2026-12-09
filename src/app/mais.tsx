@@ -20,6 +20,9 @@ import { FundoGradiente } from '../components/FundoGradiente';
 import { apagarFotoPerfil, escolherFotoPerfil } from '../utils/fotoPerfil';
 import { Opcao, Secao } from '../components/Opcao';
 import { lerTratamento, OPCOES_TRATAMENTO, type Tratamento } from '../utils/tratamento';
+import { LeitorNotificacoes } from '../../modules/leitor-notificacoes';
+import { limparAcessos, removerPin, zerarTrava } from '../seguranca/pin';
+import { useModo } from '../seguranca/modo';
 
 export default function TelaAjustes() {
   const db = useSQLiteContext();
@@ -31,6 +34,7 @@ export default function TelaAjustes() {
   const [lembreteDiario, setLembreteDiario] = useState(false);
   const [avisoVencimentos, setAvisoVencimentos] = useState(false);
   const [tratamento, setTratamento] = useState<Tratamento>('neutro');
+  const { disfarce } = useModo();
   const [avisoRetro, setAvisoRetro] = useState(true);
 
   useFocusEffect(
@@ -140,6 +144,13 @@ export default function TelaAjustes() {
           // com bloqueio ligado, confirma que é você antes de apagar
           if (bloqueio && !(await autenticar('Confirme para apagar seus dados'))) return;
           await apagarDados(db);
+          // o que fica fora do banco também vai embora: fila de notificações, PINs e registro de acessos
+          if (!disfarce) {
+            LeitorNotificacoes?.limpar();
+            await removerPin('app');
+            await limparAcessos();
+            await zerarTrava();
+          }
           apagarFotoPerfil(foto);
           setFoto(null);
           setBloqueio(false);

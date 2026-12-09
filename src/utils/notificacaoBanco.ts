@@ -11,8 +11,10 @@ export type CompraLida = {
 
 // avisos que têm "R$" mas não são uma compra ou entrada de dinheiro
 const IGNORAR =
-  /recusad|negad|nao aprovad|nao autorizad|bloquead|estornad|cancelad|fatura|vence|vencimento|limite|codigo|senha|token|investi|rendeu|rendimento|boleto gerado|agendad|lembrete|oferta|cashback disponivel|emprestimo|pre-aprovad|simul/;
+  /recusad|negad|nao aprovad|nao autorizad|bloquead|estornad|cancelad|fatura|vence|vencimento|aumento de limite|limite (?:foi )?(?:ajustado|alterado|aumentado|liberado)|codigo|senha|token|investi|rendeu|rendimento|boleto gerado|agendad|lembrete|oferta|cashback disponivel|emprestimo|pre-aprovad|simul/;
 const ENTRADA = /recebeu|recebido|recebida|caiu na sua conta|deposito|transferencia recebida|pix recebido/;
+// "seu Pix foi recebido por Fulano" é dinheiro saindo
+const SAIDA = /recebid[oa] por|enviad[oa]|voce (?:pagou|enviou|transferiu)/;
 
 function limparNome(n: string) {
   return n
@@ -35,7 +37,7 @@ export function lerNotificacaoBanco(titulo: string, texto: string): CompraLida |
   const valorCentavos = Math.round(Number(mValor[1].replace(/\./g, '').replace(',', '.')) * 100);
   if (!(valorCentavos > 0)) return null;
 
-  const tipo = ENTRADA.test(n) ? 'renda' : 'despesa';
+  const tipo = ENTRADA.test(n) && !SAIDA.test(n) ? 'renda' : 'despesa';
 
   // estabelecimento: o que vem depois do valor, após "em/no/na/at/de"
   const depois = completo.slice((mValor.index ?? 0) + mValor[0].length);
@@ -47,6 +49,6 @@ export function lerNotificacaoBanco(titulo: string, texto: string): CompraLida |
   if (/^(sua conta|seu cartao|seu cartão|cartao|cartão|credito|crédito|debito|débito|pix)$/i.test(estabelecimento)) estabelecimento = '';
   if (!estabelecimento && titulo && !/compra|pagamento|pix|transfer/i.test(titulo)) estabelecimento = limparNome(titulo);
 
-  const credito = (/credito|cartao|visa|master|elo|\u2022{2,}|\*{4}/.test(n) || /•{2,}/.test(completo)) && !/debito/.test(n);
+  const credito = (/\b(?:credito|cartao|visa|mastercard|master|elo|amex|hipercard)\b|\*{4}/.test(n) || /•{2,}/.test(completo)) && !/\bdebito\b/.test(n);
   return { tipo, valorCentavos, estabelecimento, credito };
 }

@@ -647,7 +647,7 @@ export async function apagarDados(db: SQLiteDatabase) {
       DELETE FROM patrimonio;
       DELETE FROM patrimonio_historico;
       UPDATE contas SET saldo_inicial_centavos = 0;
-      DELETE FROM ajustes WHERE chave IN ('nome', 'bloqueio', 'ocultarValores', 'fotoPerfil', 'alertasLidos');
+      DELETE FROM ajustes WHERE chave IN ('nome', 'bloqueio', 'ocultarValores', 'fotoPerfil', 'alertasLidos', 'importadosBanco', 'convidouLeitor', 'tratamento', 'leitorAutomatico', 'avisoRetrospectiva');
     `);
   });
 }

@@ -55,6 +55,21 @@ O app **não tem servidor nem faz chamadas de rede**: não há API, conta, login
 - **Migrações versionadas (`PRAGMA user_version`):** mudanças de esquema são determinísticas e testadas.
 - **Segredos fora do banco:** PIN (hash), registro de acessos e trava contra força bruta ficam no `expo-secure-store`. Assim o banco de disfarce não carrega nenhuma pista do banco real.
 
+- **Revisão da 1.7.1 (auditoria interna):**
+  - PIN errado sempre conta para a trava: 5 erros e espera de 30 s que dobra até 15 min. Durante a espera nenhum PIN é conferido. A biometria zera a trava.
+  - A tela de bloqueio é um `Modal` próprio e cobre qualquer outra janela aberta (folhas, seletores).
+  - O PIN de disfarce precisa ter o mesmo tamanho do PIN do app. Com tamanhos diferentes, quem olha a digitação saberia qual é qual.
+  - No modo disfarce a tela de Segurança não mostra os PINs, a foto de perfil é uma cópia separada, os comprovantes ficam em outra pasta e tocar numa notificação não abre nada.
+  - Backup: só aceita os parâmetros scrypt do próprio app (N=2^15, r=8, p=1), o que impede um arquivo forjado de travar o celular. Ajustes do aparelho (bloqueio, foto, leitor) não são trocados pelo arquivo.
+  - Lembretes de conta não mostram o valor na tela bloqueada quando "ocultar valores" está ligado.
+  - "Sair e apagar" também limpa PINs, registro de acessos, trava e a fila do leitor.
+
+### Riscos residuais (aceitos)
+
+- A fila do leitor de notificações fica em `SharedPreferences` sem cifra até o app abrir. Ela guarda apenas o texto das notificações de banco, dentro da área privada do app, e é apagada ao importar.
+- `FLAG_SECURE` vale para a janela principal. Algumas janelas de `Modal` no Android podem aparecer em prints mesmo com a opção ligada.
+- Quem já tinha PINs de tamanhos diferentes deve recriar o PIN de disfarce.
+
 ## 5. Melhorias planejadas
 
 1. ~~Cifrar o banco com SQLCipher~~ ✅ feito na versão 0.7 (APK).

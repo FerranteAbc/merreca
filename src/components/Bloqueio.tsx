@@ -1,6 +1,6 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
+import { AppState, Modal, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -9,6 +9,7 @@ import { AJUSTES_COPIADOS, useModo } from '../seguranca/modo';
 import { conferirPin, esperaRestante, registrarAcesso, registrarErroDePin, tamanhosDePin, zerarTrava } from '../seguranca/pin';
 import { espaco, useTema } from '../tema';
 import { TecladoPin } from './TecladoPin';
+import { copiarFotoParaDisfarce } from '../utils/fotoPerfil';
 import { Logo } from './Logo';
 import { Texto } from './Texto';
 import { Botao, Icone } from './ui';
@@ -57,6 +58,7 @@ export function Bloqueio() {
     try {
       const r = await LocalAuthentication.authenticateAsync({ promptMessage: 'Desbloquear o Merreca', cancelLabel: temPinRef.current ? 'Usar PIN' : 'Cancelar' });
       if (r.success) {
+        await zerarTrava();
         await registrarAcesso('ok', 'biometria');
         liberar(true);
       } else if (r.error === 'lockout' || r.error === 'authentication_failed') {
@@ -120,9 +122,13 @@ export function Bloqueio() {
           setPin('');
         } else {
           const a = await obterAjustes(db);
-          entrarDisfarce(Object.fromEntries(AJUSTES_COPIADOS.filter((k) => a[k] !== undefined).map((k) => [k, a[k]])));
+          const copia: Record<string, string> = Object.fromEntries(AJUSTES_COPIADOS.filter((k) => a[k] !== undefined).map((k) => [k, a[k]]));
+          // a foto vai como cópia própria: apagar ou trocar no disfarce não mexe na foto verdadeira
+          copia.fotoPerfil = (await copiarFotoParaDisfarce(a.fotoPerfil)) ?? '';
+          entrarDisfarce(copia);
         }
-      } else if (novo.length >= Math.max(...tamanhos)) {
+      } else {
+        // qualquer PIN errado conta (antes dava para testar o mais curto sem penalidade)
         await registrarAcesso('falha', 'pin');
         setEspera(await registrarErroDePin());
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -137,6 +143,9 @@ export function Bloqueio() {
   if (!mostrar) return null;
   const comPin = tamanhos.length > 0;
   return (
+    // Modal: é uma janela própria, que fica por cima até das janelas que estavam abertas
+    // (foto do comprovante, pagar fatura...). Um View comum ficaria por baixo delas.
+    <Modal visible animationType="fade" transparent={false} statusBarTranslucent navigationBarTranslucent onRequestClose={() => {}}>
     <Animated.View entering={FadeIn.duration(150)} exiting={FadeOut.duration(250)} style={[StyleSheet.absoluteFill, estilos.fundo]}>
       <Logo tamanho={comPin ? 64 : 84} />
       <View style={[estilos.cadeado, { backgroundColor: c.card }]}>
@@ -168,6 +177,7 @@ export function Bloqueio() {
         </View>
       )}
     </Animated.View>
+    </Modal>
   );
 }
 

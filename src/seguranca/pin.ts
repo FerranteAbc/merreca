@@ -66,6 +66,9 @@ export async function tamanhosDePin(): Promise<number[]> {
 export async function definirPin(tipo: TipoPin, pin: string) {
   if (!pinValido(pin)) throw new Error('O PIN precisa ter de 4 a 6 números.');
   const outro = await lerPin(tipo === 'app' ? 'disfarce' : 'app');
+  // os dois PINs têm o mesmo tamanho: cada tentativa é conferida uma vez só, e toda tentativa errada conta
+  if (tipo === 'disfarce' && outro && outro.tam !== pin.length) throw new Error(`O PIN de disfarce precisa ter ${outro.tam} números, como o PIN do app.`);
+  if (tipo === 'app' && outro && outro.tam !== pin.length) await SecureStore.deleteItemAsync(CHAVE_PIN.disfarce);
   if (outro && iguais(await derivar(pin, hexToBytes(outro.sal)), hexToBytes(outro.hash))) {
     throw new Error('O PIN de disfarce precisa ser diferente do PIN do app.');
   }
@@ -83,6 +86,8 @@ export async function removerPin(tipo: TipoPin) {
 
 /** Confere o PIN digitado. Devolve qual PIN bateu, ou null. */
 export async function conferirPin(pin: string): Promise<ResultadoPin> {
+  // a espera vale aqui também, não só na tela
+  if ((await esperaRestante()) > 0) return null;
   for (const tipo of ['app', 'disfarce'] as const) {
     const g = await lerPin(tipo);
     if (!g || g.tam !== pin.length) continue;

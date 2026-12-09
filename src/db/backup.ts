@@ -27,6 +27,9 @@ const TABELAS = [
 ] as const;
 
 const PARAMS_SCRYPT = { N: 2 ** 15, r: 8, p: 1, dkLen: 32 };
+
+/** Ajustes que pertencem a este celular e não vêm do backup (um backup antigo não desliga o bloqueio). */
+const AJUSTES_DO_APARELHO = ['bloqueio', 'bloquearPrints', 'fotoPerfil', 'convidouLeitor', 'leitorAutomatico', 'importadosBanco', 'alertasLidos'];
 const FORMATO = 'minhas-despesas-backup'; // identificador interno do formato: não mudar, senão backups antigos deixam de abrir
 const VERSAO = 1;
 
@@ -93,12 +96,11 @@ export async function abrirBackup(conteudo: string, senha: string) {
     throw new Error('Esse arquivo não é um backup do app.');
   }
   if (arq.formato !== FORMATO) throw new Error('Esse arquivo não é um backup do app.');
-  const chave = await scryptAsync(utf8ToBytes(senha.normalize('NFKC')), deBase64(arq.kdf.sal), {
-    N: arq.kdf.N,
-    r: arq.kdf.r,
-    p: arq.kdf.p,
-    dkLen: 32,
-  });
+  // só aceita os parâmetros que o próprio app usa: um arquivo forjado com N enorme travaria o celular
+  if (arq.kdf?.N !== PARAMS_SCRYPT.N || arq.kdf?.r !== PARAMS_SCRYPT.r || arq.kdf?.p !== PARAMS_SCRYPT.p) {
+    throw new Error('Esse arquivo não é um backup do app.');
+  }
+  const chave = await scryptAsync(utf8ToBytes(senha.normalize('NFKC')), deBase64(arq.kdf.sal), PARAMS_SCRYPT);
   try {
     // GCM confere a integridade: senha errada ou arquivo alterado = erro
     const texto = bytesToUtf8(gcm(chave, deBase64(arq.cifra.nonce)).decrypt(deBase64(arq.dados)));
@@ -115,6 +117,11 @@ export async function restaurarBackup(db: SQLiteDatabase, conteudo: { versaoBanc
 
   await db.execAsync('PRAGMA foreign_keys = OFF;');
   try {
+    // ajustes deste aparelho que o arquivo não pode trocar: bloqueio, caminhos de arquivo, leitor
+    const locais = await db.getAllAsync<{ chave: string; valor: string }>(
+      `SELECT chave, valor FROM ajustes WHERE chave IN (${AJUSTES_DO_APARELHO.map(() => '?').join(', ')})`,
+      AJUSTES_DO_APARELHO,
+    );
     await db.withTransactionAsync(async () => {
       for (const t of [...TABELAS].reverse()) await db.execAsync(`DELETE FROM ${t};`);
       for (const t of TABELAS) {
@@ -126,6 +133,7 @@ export async function restaurarBackup(db: SQLiteDatabase, conteudo: { versaoBanc
           // só aceita colunas que existem (o nome da tabela vem da lista fixa acima, nunca do arquivo)
           // fotos de comprovante não vão no backup: um caminho vindo do arquivo nunca é aceito
           const cols = Object.keys(linha).filter((c) => colunasValidas.has(c) && !(t === 'transacoes' && c === 'comprovante'));
+          if (t === 'ajustes' && AJUSTES_DO_APARELHO.includes(String(linha.chave))) continue;
           if (!cols.length) continue;
           await db.runAsync(
             `INSERT INTO ${t} (${cols.map((c) => `"${c}"`).join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
@@ -133,6 +141,7 @@ export async function restaurarBackup(db: SQLiteDatabase, conteudo: { versaoBanc
           );
         }
       }
+      for (const a of locais) await db.runAsync('INSERT OR REPLACE INTO ajustes (chave, valor) VALUES (?, ?)', [a.chave, a.valor]);
     });
   } finally {
     await db.execAsync('PRAGMA foreign_keys = ON;');

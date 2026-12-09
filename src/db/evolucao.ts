@@ -2,7 +2,7 @@
 // A nota é transparente: cada parte mostra quantos pontos deu e por quê.
 import type { SQLiteDatabase } from 'expo-sqlite';
 import type { Cores } from '../tema';
-import { deslocarMes, mesAtual } from '../utils/formato';
+import { deslocarMes, formatarReais, mesAtual } from '../utils/formato';
 
 export type MesEvolucao = {
   mes: string; // AAAA-MM
@@ -55,7 +55,7 @@ export function calcularNota(
           : 'Sem movimentação no mês'
         : taxa >= 0
           ? `Sobrou ${Math.round(taxa * 100)}% do que entrou (meta: 20%)`
-          : `Gastou ${Math.round(-taxa * 100)}% a mais do que entrou`,
+          : `Gastou ${formatarReais(atual.despesa - atual.renda)} a mais do que entrou`,
   });
 
   // 2) tendência
