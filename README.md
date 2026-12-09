@@ -93,6 +93,7 @@ O build é feito na nuvem da Expo (EAS Build), de graça. Não precisa de Androi
 ## Novidades da versão 1.8.2
 
 - **Flash no leitor:** compras do cartão de benefícios Flash (inclusive por aproximação pela Carteira do Google) entram sozinhas no cartão Flash. O crédito do benefício feito pela empresa não conta como renda.
+- **Perfil:** os cartões Transações, Contas e Limites agora abrem a tela de cada um.
 
 ## Novidades da versão 1.8.1
 

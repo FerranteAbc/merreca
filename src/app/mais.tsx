@@ -164,13 +164,19 @@ export default function TelaAjustes() {
 
   const fundoEscolhido = obterFundo(fundoInicio);
 
-  const estatistica = (valor: number, rotulo: string, icone: string, i: number) => (
-    <Animated.View key={rotulo} entering={FadeInDown.delay(200 + i * 70).duration(320)} style={{ flex: 1, backgroundColor: c.card, borderRadius: raio.lg, padding: espaco.md }}>
-      <Icone nome={icone} size={22} color={c.destaque} />
-      <Texto variante="titulo" style={{ marginTop: espaco.sm }}>
-        {valor}
-      </Texto>
-      <Texto variante="rotulo">{rotulo}</Texto>
+  // cada número leva para a sua tela
+  const estatistica = (valor: number, rotulo: string, icone: string, i: number, abrir: () => void) => (
+    <Animated.View key={rotulo} entering={FadeInDown.delay(200 + i * 70).duration(320)} style={{ flex: 1 }}>
+      <Tocavel vibrar escala={0.96} onPress={abrir} accessibilityLabel={`Abrir ${rotulo}`} style={{ backgroundColor: c.card, borderRadius: raio.lg, padding: espaco.md }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <Icone nome={icone} size={22} color={c.destaque} />
+          <Icone nome="arrow-top-right" size={16} color={c.textoSec} />
+        </View>
+        <Texto variante="titulo" style={{ marginTop: espaco.sm }}>
+          {valor}
+        </Texto>
+        <Texto variante="rotulo">{rotulo}</Texto>
+      </Tocavel>
     </Animated.View>
   );
 
@@ -230,9 +236,9 @@ export default function TelaAjustes() {
       </View>
 
       <View style={{ flexDirection: 'row', gap: 10, marginTop: espaco.lg }}>
-        {estatistica(numeros.transacoes, 'Transações', 'swap-horizontal', 0)}
-        {estatistica(numeros.contas, 'Contas', 'wallet-outline', 1)}
-        {estatistica(numeros.limites, 'Limites', 'bullseye-arrow', 2)}
+        {estatistica(numeros.transacoes, 'Transações', 'swap-horizontal', 0, () => router.navigate('/transacoes'))}
+        {estatistica(numeros.contas, 'Contas', 'wallet-outline', 1, () => router.push('/contas'))}
+        {estatistica(numeros.limites, 'Limites', 'bullseye-arrow', 2, () => router.navigate({ pathname: '/orcamentos', params: { aba: 'limites' } }))}
       </View>
 
       <Secao titulo="Aparência" />
