@@ -84,13 +84,21 @@ export function contaDoBanco(banco: string, credito: boolean, contas: Pick<Conta
 }
 
 /** Monta as sugestões de lançamento a partir da fila de notificações. */
+/** Avisos do mesmo pagamento chegam juntos (segundos de diferença). Compras de verdade repetidas, não. */
+const JANELA_ECO_MS = 3 * 60_000;
+/** Contra o que já foi lançado, conta a hora em que foi lançado (pouco depois do aviso). */
+const JANELA_ECO_LANCADO_MS = 5 * 60_000;
+
 export async function montarSugestoes(db: SQLiteDatabase, fila: NotificacaoBanco[]): Promise<{ sugestoes: Sugestao[]; ignoradas: string[] }> {
   const categorias = await listarTodasCategorias(db);
   const servicos = await listarTodosServicos(db);
   const contas = await listarContas(db);
   const sugestoes: Sugestao[] = [];
   const ignoradas: string[] = [];
-  const importados = new Set((await listarImportados(db)).map((i) => i.tid)); // lançados pelas notificações
+  const listaImportados = await listarImportados(db);
+  const importados = new Set(listaImportados.map((i) => i.tid)); // lançados pelas notificações
+  // "eco": o mesmo pagamento avisado duas vezes (o banco manda 2 avisos, ou a Carteira e o banco)
+  const aceitas: Sugestao[] = [];
   const usados = new Set<number>(); // lançamentos à mão já usados para marcar uma repetida
 
   for (const n of fila) {
@@ -131,7 +139,23 @@ export async function montarSugestoes(db: SQLiteDatabase, fila: NotificacaoBanco
         duplicada = true;
       }
     }
-    sugestoes.push({
+    // eco dentro da mesma leva: mesmo valor e tipo, avisos com até 3 minutos de diferença
+    const eco = aceitas.find((a) => a.tipo === lida.tipo && a.valorCentavos === lida.valorCentavos && Math.abs(a.notificacao.quando - n.quando) <= JANELA_ECO_MS);
+    if (eco) {
+      // fica com o nome de loja melhor dos dois avisos
+      if (!eco.comentario && lida.estabelecimento) eco.comentario = lida.estabelecimento;
+      ignoradas.push(n.id);
+      continue;
+    }
+    // eco de um aviso que já foi lançado (em segundo plano, logo que chegou)
+    const jaLancado = listaImportados.find((i) => i.tipo === lida.tipo && i.valor === lida.valorCentavos && Math.abs(i.quando - n.quando) <= JANELA_ECO_LANCADO_MS);
+    if (jaLancado) {
+      // o segundo aviso às vezes traz o nome da loja que faltou no primeiro
+      if (lida.estabelecimento) await db.runAsync("UPDATE transacoes SET comentario = ? WHERE id = ? AND (comentario IS NULL OR comentario = '')", [lida.estabelecimento, jaLancado.tid]);
+      ignoradas.push(n.id);
+      continue;
+    }
+    const sugestao: Sugestao = {
       notificacao: n,
       tipo: lida.tipo,
       valorCentavos: lida.valorCentavos,
@@ -143,7 +167,9 @@ export async function montarSugestoes(db: SQLiteDatabase, fila: NotificacaoBanco
       duplicada,
       confirmar: !!lida.confirmar,
       boleto: lida.boleto ?? null,
-    });
+    };
+    sugestoes.push(sugestao);
+    aceitas.push(sugestao);
   }
   return { sugestoes, ignoradas };
 }

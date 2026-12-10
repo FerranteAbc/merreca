@@ -71,6 +71,8 @@ export function lerNotificacaoBanco(titulo: string, texto: string): CompraLida |
   if (/^(sua conta|seu cartao|seu cartão|cartao|cartão|credito|crédito|debito|débito|pix)$/i.test(estabelecimento)) estabelecimento = '';
   if (!estabelecimento && titulo && !/compra|pagamento|pix|transfer/i.test(titulo)) estabelecimento = limparNome(titulo);
 
+  // "Compra", "Pagamento", uma data ("10/12/26") ou um horário não são nome de loja
+  if (/^(?:compra|pagamento|transacao|transação|debito|débito|credito|crédito|aprovada?|pix)$/i.test(estabelecimento.trim()) || /^\d{1,2}\/\d{1,2}(?:\/\d{2,4})?(?:\s.*)?$/.test(estabelecimento.trim()) || /^\d{1,2}[:h]\d{2}/.test(estabelecimento.trim())) estabelecimento = '';
   // nome do próprio cartão não é loja ("Nubank Mastercard Gold")
   if (/^(?:nubank|nu|inter|itau|bradesco|santander|c6|caixa|picpay|mercado pago)?\s*(?:visa|mastercard|master|elo|amex)\b/i.test(estabelecimento)) estabelecimento = '';
   return { tipo, valorCentavos, estabelecimento, credito, confirmar: valorCentavos > LIMITE_AUTOMATICO_CENTAVOS || undefined };

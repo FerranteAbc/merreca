@@ -90,6 +90,12 @@ O build é feito na nuvem da Expo (EAS Build), de graça. Não precisa de Androi
 - Permissões desnecessárias bloqueadas (microfone, armazenamento externo, sobreposição de tela)
 - Ícone e nome próprios na tela do celular
 
+## Novidades da versão 1.11.2
+
+- **Sem compra duplicada:** quando o mesmo pagamento é avisado duas vezes (o banco manda 2 avisos, ou a Carteira e o banco), entra só um lançamento. Vale para avisos com até 3 minutos de diferença, e o app fica com o nome da loja mais completo. Compras iguais em horários diferentes (metrô na ida e na volta) continuam entrando separadas.
+- **Nome da loja:** "Compra", "Pagamento" ou uma data ("10/12/26") não viram mais nome de loja.
+- **Ícone branco nas notificações:** o "M" do Merreca aparece branco na barra de status, como o dos bancos. Também serve de ícone monocromático no tema do Android 13+.
+
 ## Novidades da versão 1.11.1
 
 - **Retrospectiva:**

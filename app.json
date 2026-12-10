@@ -2,7 +2,7 @@
   "expo": {
     "name": "Merreca",
     "slug": "merreca",
-    "version": "1.11.1",
+    "version": "1.11.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -13,11 +13,12 @@
       "adaptiveIcon": {
         "backgroundColor": "#0A0A0C",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png"
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.pedroferrante.merreca",
-      "versionCode": 22,
+      "versionCode": 23,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
@@ -52,7 +53,8 @@
       [
         "expo-notifications",
         {
-          "color": "#E8E9EC"
+          "color": "#E8E9EC",
+          "icon": "./assets/notificacao-icone.png"
         }
       ],
       [
