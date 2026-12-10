@@ -90,6 +90,14 @@ O build é feito na nuvem da Expo (EAS Build), de graça. Não precisa de Androi
 - Permissões desnecessárias bloqueadas (microfone, armazenamento externo, sobreposição de tela)
 - Ícone e nome próprios na tela do celular
 
+## Novidades da versão 1.11.1
+
+- **Retrospectiva:**
+  - corrigido o pulo de várias telas de uma vez (na primeira vez e no "Ver de novo");
+  - o tempo de cada tela agora é contado à parte, e pausar segurando continua de onde parou;
+  - cores mais calmas (azul-ardósia, areia, verde-musgo, lavanda, rosé) no lugar do neon;
+  - ícone e etiqueta com bom contraste em fundo claro e escuro.
+
 ## Novidades da versão 1.11
 
 - **Widget na tela inicial do Android:** mostra o saldo, o que entrou e o que saiu no mês, com um botão + para lançar.

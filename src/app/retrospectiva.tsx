@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Share, useWindowDimensions, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, FadeIn, FadeInDown, FadeInUp, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,15 +15,16 @@ import { formatarData, formatarReais, nomeDoMes } from '../utils/formato';
 const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
 /** Cada história tem uma cor forte, com formas de outra cor se mexendo atrás. */
 const PALETA: { fundo: string; forma: string; texto: string }[] = [
-  { fundo: '#7B2FF7', forma: '#C6F24E', texto: '#FFFFFF' },
-  { fundo: '#C6F24E', forma: '#7B2FF7', texto: '#0B0B0D' },
-  { fundo: '#FF4FA3', forma: '#FFD23F', texto: '#FFFFFF' },
-  { fundo: '#00C2FF', forma: '#1A1464', texto: '#0B0B0D' },
-  { fundo: '#FF7A1A', forma: '#2E0C05', texto: '#FFFFFF' },
-  { fundo: '#1A1464', forma: '#FF4FA3', texto: '#FFFFFF' },
-  { fundo: '#FFD23F', forma: '#E11D48', texto: '#0B0B0D' },
-  { fundo: '#22B585', forma: '#0B0B0D', texto: '#FFFFFF' },
-  { fundo: '#E11D48', forma: '#FFD23F', texto: '#FFFFFF' },
+  // tons mais calmos: fundo sóbrio, forma um pouco mais clara/escura, nada de cor neon
+  { fundo: '#2B2D42', forma: '#8D99AE', texto: '#FFFFFF' },
+  { fundo: '#F2ECE4', forma: '#CDB8A4', texto: '#22201C' },
+  { fundo: '#33506E', forma: '#9CC3DA', texto: '#FFFFFF' },
+  { fundo: '#EEF2EA', forma: '#A8B89A', texto: '#1E241B' },
+  { fundo: '#264653', forma: '#6FA89E', texto: '#FFFFFF' },
+  { fundo: '#EDE8F3', forma: '#B6A6CE', texto: '#2A2438' },
+  { fundo: '#1F2421', forma: '#7E8C6E', texto: '#F1F1EE' },
+  { fundo: '#F6ECE8', forma: '#D9A5A0', texto: '#3A2A28' },
+  { fundo: '#3E4A61', forma: '#C9ADA7', texto: '#FFFFFF' },
 ];
 const DURACAO = 6500;
 
@@ -116,20 +117,31 @@ export default function TelaRetrospectiva() {
 
   const ir = useCallback((n: number) => setAtual((x) => Math.max(0, Math.min(slides.length - 1, x + n))), [slides.length]);
 
-  // cada história anda sozinha; segurar pausa (como nos stories)
+  // cada história anda sozinha; segurar pausa (como nos stories).
+  // O tempo é contado aqui no JS (decorrido), e não lido da barra animada: ao trocar de
+  // história a barra ainda podia estar cheia e o tempo restante dava zero, pulando várias de uma vez.
+  const decorrido = useRef(0);
   useEffect(() => {
-    progresso.set(0);
-  }, [atual, progresso]);
+    decorrido.current = 0;
+  }, [atual]);
   useEffect(() => {
-    if (!slides.length || pausado || atual === slides.length - 1) {
+    if (!slides.length) return;
+    if (atual === slides.length - 1) {
       cancelAnimation(progresso);
-      if (atual === slides.length - 1) progresso.set(1);
+      progresso.set(1);
       return;
     }
-    const falta = DURACAO * (1 - progresso.get());
+    if (pausado) return;
+    const inicio = Date.now();
+    const falta = Math.max(300, DURACAO - decorrido.current);
+    progresso.set(decorrido.current / DURACAO);
     progresso.set(withTiming(1, { duration: falta, easing: Easing.linear }));
     const t = setTimeout(() => ir(1), falta);
-    return () => clearTimeout(t);
+    return () => {
+      clearTimeout(t);
+      cancelAnimation(progresso);
+      decorrido.current = Math.min(DURACAO, decorrido.current + (Date.now() - inicio));
+    };
   }, [atual, pausado, slides.length, progresso, ir]);
 
   function compartilhar() {
@@ -166,8 +178,8 @@ export default function TelaRetrospectiva() {
         <Animated.View key={atual} entering={FadeIn.duration(350)} style={{ flex: 1, backgroundColor: cor.fundo }}>
           <Formas cor={cor.forma} semente={atual} />
           <View style={{ flex: 1, justifyContent: 'center', padding: espaco.xl, paddingTop: insets.top + 60 }}>
-            <Animated.View entering={ZoomIn.duration(450).easing(Easing.out(Easing.back(1.4)))} style={{ width: 76, height: 76, borderRadius: 24, backgroundColor: cor.forma, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-8deg' }] }}>
-              <Icone nome={s.icone} size={42} color={cor.fundo} />
+            <Animated.View entering={ZoomIn.duration(420).easing(Easing.out(Easing.cubic))} style={{ width: 76, height: 76, borderRadius: 24, backgroundColor: cor.forma + '66', alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-8deg' }] }}>
+              <Icone nome={s.icone} size={42} color={cor.texto} />
             </Animated.View>
             <Animated.View entering={FadeInDown.delay(150).duration(420)}>
               <Texto variante="rotulo" cor={cor.texto} style={{ marginTop: espaco.lg, textTransform: 'uppercase', letterSpacing: 2, opacity: 0.8, fontFamily: fonte.negrito }}>
@@ -196,8 +208,8 @@ export default function TelaRetrospectiva() {
               </Animated.View>
             )}
             {s.detalhe && (
-              <Animated.View entering={FadeInDown.delay(900).duration(450)} style={{ marginTop: espaco.md, alignSelf: 'flex-start', backgroundColor: cor.forma, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16, transform: [{ rotate: '-1.5deg' }] }}>
-                <Texto variante="corpo" cor={cor.fundo} style={{ fontSize: 16, lineHeight: 22, fontFamily: fonte.semi }}>
+              <Animated.View entering={FadeInDown.delay(900).duration(450)} style={{ marginTop: espaco.md, alignSelf: 'flex-start', backgroundColor: cor.forma + '55', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16, transform: [{ rotate: '-1.5deg' }] }}>
+                <Texto variante="corpo" cor={cor.texto} style={{ fontSize: 16, lineHeight: 22, fontFamily: fonte.semi }}>
                   {s.detalhe}
                 </Texto>
               </Animated.View>
