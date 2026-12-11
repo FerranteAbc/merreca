@@ -4,7 +4,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { dataISO, formatarReais } from '../utils/formato';
 import { interpretar, normalizar } from '../utils/interpretar';
 import { listarContas, listarTodasCategorias, listarTodosServicos } from './banco';
-import { faturasDoCartao, listarRecorrentes, registrarLancamento } from './extras';
+import { faturasDoCartao, listarRecorrentes, lancarSemTransacao } from './extras';
 
 export type TipoAgenda = 'fixo' | 'fatura' | 'boleto' | 'lembrete' | 'viagem';
 
@@ -255,7 +255,7 @@ export async function pagarItemAgenda(db: SQLiteDatabase, id: number, valorCenta
   const data = dataISO(hoje);
   let tid = 0;
   await db.withTransactionAsync(async () => {
-    tid = await registrarLancamento(db, {
+    tid = await lancarSemTransacao(db, {
       tipo: 'despesa',
       valorCentavos: valor,
       categoriaId,

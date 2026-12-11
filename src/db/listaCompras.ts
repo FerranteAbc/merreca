@@ -2,7 +2,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { dataISO, mesAtual } from '../utils/formato';
 import { normalizar } from '../utils/interpretar';
-import { registrarLancamento } from './extras';
+import { lancarSemTransacao } from './extras';
 
 export type ItemLista = { id: number; nome: string; quantidade: number; preco_centavos: number | null; comprado: number };
 
@@ -70,7 +70,7 @@ export async function finalizarCompra(db: SQLiteDatabase, valorCentavos: number,
   let tid = 0;
   await db.withTransactionAsync(async () => {
     const n = (await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM lista_compras WHERE comprado = 1'))?.n ?? 0;
-    tid = await registrarLancamento(db, { tipo: 'despesa', valorCentavos, categoriaId, contaId, data: dataISO(hoje), comentario: n ? `Mercado (${n} ${n === 1 ? 'item' : 'itens'})` : 'Mercado' });
+    tid = await lancarSemTransacao(db, { tipo: 'despesa', valorCentavos, categoriaId, contaId, data: dataISO(hoje), comentario: n ? `Mercado (${n} ${n === 1 ? 'item' : 'itens'})` : 'Mercado' });
     // guarda o histórico de preços: os comprados viram "modelo" só com preço, e saem da lista
     await db.runAsync('DELETE FROM lista_compras WHERE comprado = 1 AND preco_centavos IS NULL');
     await db.runAsync("UPDATE lista_compras SET comprado = 2 WHERE comprado = 1");

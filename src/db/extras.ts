@@ -21,9 +21,21 @@ export type OpcoesLancamento = {
  * Devolve o id do primeiro lançamento.
  */
 export async function registrarLancamento(db: SQLiteDatabase, t: DadosTransacao, op: OpcoesLancamento = {}) {
-  const parcelas = Math.max(1, Math.min(op.parcelas ?? 1, 48));
   let primeiro = 0;
   await db.withTransactionAsync(async () => {
+    primeiro = await lancarSemTransacao(db, t, op);
+  });
+  return primeiro;
+}
+
+/**
+ * O mesmo que registrarLancamento, mas sem abrir transação: para quem já está dentro de uma
+ * (o SQLite não aceita transação dentro de transação).
+ */
+export async function lancarSemTransacao(db: SQLiteDatabase, t: DadosTransacao, op: OpcoesLancamento = {}) {
+  const parcelas = Math.max(1, Math.min(op.parcelas ?? 1, 48));
+  let primeiro = 0;
+  {
     if (parcelas === 1) {
       primeiro = (await adicionarTransacao(db, t)).lastInsertRowId;
     } else {
@@ -64,7 +76,7 @@ export async function registrarLancamento(db: SQLiteDatabase, t: DadosTransacao,
         );
       }
     }
-  });
+  }
   return primeiro;
 }
 

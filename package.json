@@ -1,6 +1,6 @@
 {
   "name": "app-despesas",
-  "version": "1.11.2",
+  "version": "1.11.3",
   "main": "index.ts",
   "dependencies": {
     "@expo-google-fonts/plus-jakarta-sans": "^0.4.2",
