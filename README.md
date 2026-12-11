@@ -2,7 +2,7 @@
 
 > Cuidando de cada merreca. App mobile de controle de gastos feito com **segurança desde o projeto**.
 
-![Abertura, carregamento e ícone do Merreca](docs/telas-abertura.png)
+![Boas-vindas do Merreca: as quatro telas de apresentação](docs/telas-abertura.png)
 
 ![Início, Extrato e Planejar do Merreca, com os valores ocultos pelo botão de olho](docs/telas-app.png)
 
