@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { Alert, ScrollView, Share, Switch, TextInput, View } from 'react-native';
+import { ScrollView, Share, Switch, TextInput, View } from 'react-native';
 import Animated, { FadeInDown, FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Texto } from '../components/Texto';
@@ -30,6 +30,7 @@ import { useConquistas } from '../utils/useConquistas';
 import { conquistaDoPremio, type Premio } from '../db/conquistas';
 import { MOLDURAS } from '../tema/molduras';
 import { Avatar } from '../components/Avatar';
+import { avisar } from '../components/Aviso';
 
 export default function TelaAjustes() {
   const db = useSQLiteContext();
@@ -89,7 +90,7 @@ export default function TelaAjustes() {
 
   async function exportarCSV() {
     const itens = await todasTransacoes(db);
-    if (itens.length === 0) return Alert.alert('Nada para exportar', 'Você ainda não tem transações.');
+    if (itens.length === 0) return avisar('Nada para exportar', 'Você ainda não tem transações.');
     // aspas escapadas para o CSV não quebrar com comentários que tenham ; ou "
     const campo = (v: string) => `"${v.replace(/"/g, '""')}"`;
     const linhas = [
@@ -114,7 +115,7 @@ export default function TelaAjustes() {
       }
     };
     if (!foto) return escolher();
-    Alert.alert('Foto de perfil', undefined, [
+    avisar('Foto de perfil', undefined, [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Remover foto',

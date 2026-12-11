@@ -2,7 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo, useState } from 'react';
 import { Contact, requestPermissionsAsync as pedirContatos } from 'expo-contacts';
-import { Alert, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Share, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Share, TextInput, View } from 'react-native';
 import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
 import { Texto } from '../components/Texto';
 import { Tocavel } from '../components/Tocavel';
@@ -14,6 +14,7 @@ import { espaco, fonte, raio, useDinheiro, useTema } from '../tema';
 import { formatarData, textoParaCentavos } from '../utils/formato';
 
 import { comTransicao } from '../components/DepoisDaTransicao';
+import { avisar } from '../components/Aviso';
 type Filtro = 'pendentes' | 'todas';
 
 function TelaDividas() {
@@ -59,7 +60,7 @@ function TelaDividas() {
   }
 
   function apagar(d: Divida) {
-    Alert.alert('Apagar dívida?', `${d.pessoa} · ${dinheiro(d.valor_centavos)}`, [
+    avisar('Apagar dívida?', `${d.pessoa} · ${dinheiro(d.valor_centavos)}`, [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Apagar',
@@ -75,7 +76,7 @@ function TelaDividas() {
   /** Abre os contatos do celular para escolher quem te deve. */
   async function escolherContato() {
     try {
-      if (!(await pedirContatos()).granted) return Alert.alert('Sem acesso aos contatos', 'Permita o acesso aos contatos em Ajustes > Permissões do app.');
+      if (!(await pedirContatos()).granted) return avisar('Sem acesso aos contatos', 'Permita o acesso aos contatos em Ajustes > Permissões do app.');
       const ct = await Contact.presentPicker();
       if (!ct) return;
       const nome = (await ct.getFullName()) || '';
@@ -83,7 +84,7 @@ function TelaDividas() {
       if (nome) setPessoa(nome.slice(0, 40));
       setTelefone(fones.find((f) => /cel|mobile/i.test(f.label ?? ''))?.number ?? fones[0]?.number ?? null);
     } catch {
-      Alert.alert('Não deu para abrir os contatos');
+      avisar('Não deu para abrir os contatos');
     }
   }
 

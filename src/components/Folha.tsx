@@ -7,7 +7,7 @@ import { Texto } from './Texto';
 import { Tocavel } from './Tocavel';
 import { Icone, IconeCirculo } from './ui';
 
-type Acao = { texto: string; icone?: string; onPress: () => void; perigo?: boolean };
+export type Acao = { texto: string; icone?: string; onPress: () => void; perigo?: boolean };
 
 /** Folha de confirmação que sobe de baixo, no visual do app (no lugar do Alert cinza do Android). */
 export function Folha(p: {
@@ -19,6 +19,8 @@ export function Folha(p: {
   texto: string;
   topo?: ReactNode;
   principal: Acao;
+  /** Mais botões entre o principal e o secundário (avisos com três opções). */
+  outras?: Acao[];
   secundaria?: Acao;
 }) {
   const { c } = useTema();
@@ -38,17 +40,19 @@ export function Folha(p: {
             <Texto variante="titulo" style={{ marginTop: espaco.md, textAlign: 'center' }}>
               {p.titulo}
             </Texto>
-            <Texto variante="corpo" cor={c.textoSec} style={{ marginTop: espaco.sm, textAlign: 'center', lineHeight: 22 }}>
-              {p.texto}
-            </Texto>
+            {!!p.texto && (
+              <Texto variante="corpo" cor={c.textoSec} style={{ marginTop: espaco.sm, textAlign: 'center', lineHeight: 22 }}>
+                {p.texto}
+              </Texto>
+            )}
           </View>
-          {[p.principal, p.secundaria].filter((a): a is Acao => !!a).map((a, i) => {
+          {[p.principal, ...(p.outras ?? []), p.secundaria].filter((a): a is Acao => !!a).map((a, i) => {
             const cheio = i === 0;
             const fundo = cheio ? (a.perigo ? c.despesa : c.destaque) : c.cardElevado;
-            const corTexto = cheio ? (a.perigo ? '#fff' : c.sobreDestaque) : c.texto;
+            const corTexto = cheio ? (a.perigo ? '#fff' : c.sobreDestaque) : a.perigo ? c.despesa : c.texto;
             return (
               <Tocavel
-                key={a.texto}
+                key={`${i}-${a.texto}`}
                 vibrar
                 onPress={a.onPress}
                 style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingVertical: 16, borderRadius: raio.total, backgroundColor: fundo, marginTop: i === 0 ? espaco.lg : espaco.sm }}

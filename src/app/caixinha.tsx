@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Alert, Image, TextInput, View } from 'react-native';
+import { Image, TextInput, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { Texto } from '../components/Texto';
 import { Tocavel } from '../components/Tocavel';
@@ -13,6 +13,7 @@ import { apagarFotoCaixinha, escolherFotoCaixinha } from '../utils/fotoCaixinha'
 import { espaco, fonte, raio, useTema } from '../tema';
 import { deslocarMes, mesAtual, nomeDoMes, textoParaCentavos } from '../utils/formato';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { avisar } from '../components/Aviso';
 
 const ICONES_CAIXINHA = ['piggy-bank-outline', 'airplane', 'beach', 'car', 'home-heart', 'laptop', 'cellphone', 'school-outline', 'shield-check-outline', 'gift-outline', 'ring', 'baby-carriage', 'bike', 'gamepad-variant', 'camera', 'paw'];
 
@@ -47,8 +48,8 @@ export default function TelaCaixinha() {
 
   async function salvar() {
     const centavos = textoParaCentavos(meta);
-    if (!nome.trim()) return Alert.alert('Dê um nome', 'Ex.: Viagem, Reserva de emergência');
-    if (centavos === null) return Alert.alert('Qual a meta?', 'Digite um valor como 3.000,00');
+    if (!nome.trim()) return avisar('Dê um nome', 'Ex.: Viagem, Reserva de emergência');
+    if (centavos === null) return avisar('Qual a meta?', 'Digite um valor como 3.000,00');
     const salvo = await salvarCaixinha(db, { id, nome, icone, cor, meta: centavos, prazo });
     await definirFotoCaixinha(db, salvo, foto);
     if (fotoOriginal && fotoOriginal !== foto) apagarFotoCaixinha(fotoOriginal);
@@ -58,7 +59,7 @@ export default function TelaCaixinha() {
 
   function apagar() {
     if (!id) return;
-    Alert.alert('Apagar caixinha?', 'O histórico de depósitos dela também some.', [
+    avisar('Apagar caixinha?', 'O histórico de depósitos dela também some.', [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Apagar',

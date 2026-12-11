@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Alert, BackHandler, Image, Keyboard, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { BackHandler, Image, Keyboard, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeInDown, FadeOut, interpolateColor, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { AreaTeclado } from '../components/AreaTeclado';
 import { useTecladoAberto } from '../utils/teclado';
@@ -33,6 +33,7 @@ import { listarEventos, type Evento } from '../db/eventos';
 import { escolherComprovante } from '../utils/comprovante';
 import { useModo } from '../seguranca/modo';
 import { dataISO, formatarData, formatarReais, textoParaCentavos } from '../utils/formato';
+import { avisar } from '../components/Aviso';
 
 /** Tamanho do ícone da categoria no topo da etapa do valor (destino da animação). */
 const TAM_TOPO = 64;
@@ -345,11 +346,11 @@ export default function TelaTransacao() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return setEtapa('categoria');
     }
-    if (contaId === null) return Alert.alert('Escolha uma conta');
+    if (contaId === null) return avisar('Escolha uma conta');
 
     const dados = { tipo, valorCentavos: centavos, categoriaId, contaId, servicoId, data: dataISO(data), comentario, eventoId, comprovante };
     const pessoas = dividir ? nomesDivisao.split(',').map((n) => n.trim()).filter(Boolean) : [];
-    if (dividir && !pessoas.length) return Alert.alert('Com quem vai dividir?', 'Escreva os nomes separados por vírgula.');
+    if (dividir && !pessoas.length) return avisar('Com quem vai dividir?', 'Escreva os nomes separados por vírgula.');
     if (idEdicao) await atualizarTransacao(db, idEdicao, dados);
     else await registrarLancamento(db, dados, { parcelas: ehCartao && tipo === 'despesa' ? parcelas : 1, dividirCom: pessoas });
     mostrarToast(
@@ -391,7 +392,7 @@ export default function TelaTransacao() {
           },
         ]
       : [];
-    Alert.alert(infoParcela ? 'Excluir parcela' : 'Excluir transação', infoParcela ? 'Excluir só esta parcela ou a compra inteira?' : 'Tem certeza? Isso não pode ser desfeito.', [
+    avisar(infoParcela ? 'Excluir parcela' : 'Excluir transação', infoParcela ? 'Excluir só esta parcela ou a compra inteira?' : 'Tem certeza? Isso não pode ser desfeito.', [
       { text: 'Cancelar', style: 'cancel' },
       ...apagarTodas,
       {

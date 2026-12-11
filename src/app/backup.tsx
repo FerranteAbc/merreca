@@ -3,17 +3,30 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, TextInput, View } from 'react-native';
+import { ActivityIndicator, TextInput, View } from 'react-native';
 import { Texto } from '../components/Texto';
 import { mostrarToast } from '../components/Toast';
 import { Botao, Card, Icone, Segmentado } from '../components/ui';
-import { abrirBackup, gerarBackup, restaurarBackup } from '../db/backup';
+import { abrirBackup, compararComCelular, gerarBackup, restaurarBackup, type ConteudoBackup } from '../db/backup';
 import { definirAjuste } from '../db/banco';
 import { espaco, fonte, raio, useTema } from '../tema';
 import { dataISO } from '../utils/formato';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { avisar } from '../components/Aviso';
 
 type Modo = 'exportar' | 'restaurar';
+
+/** Cópia dos dados feita sozinha antes de restaurar: se o arquivo escolhido for velho, dá para voltar. */
+const arquivoDeSeguranca = () => new File(Paths.document, 'antes-de-restaurar.mdbackup');
+
+const dois = (n: number) => String(n).padStart(2, '0');
+function quando(iso: string | null | undefined) {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return `${dois(d.getDate())}/${dois(d.getMonth() + 1)}/${d.getFullYear()} às ${dois(d.getHours())}:${dois(d.getMinutes())}`;
+}
+const diaCurto = (iso: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '');
 
 /** Força mínima: 8+ caracteres misturando tipos. */
 function forcaSenha(s: string) {
@@ -33,18 +46,27 @@ export default function TelaBackup() {
   const [senha, setSenha] = useState('');
   const [confirmacao, setConfirmacao] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const [temSeguranca, setTemSeguranca] = useState(() => {
+    try {
+      return arquivoDeSeguranca().exists;
+    } catch {
+      return false;
+    }
+  });
 
   const forca = forcaSenha(senha);
   const corForca = forca <= 2 ? c.despesa : forca === 3 ? c.alerta : c.renda;
   const textoForca = forca <= 2 ? 'Fraca' : forca === 3 ? 'Média' : 'Forte';
 
   async function exportar() {
-    if (senha.length < 8) return Alert.alert('Senha curta', 'Use pelo menos 8 caracteres.');
-    if (senha !== confirmacao) return Alert.alert('As senhas não batem');
+    if (senha.length < 8) return avisar('Senha curta', 'Use pelo menos 8 caracteres.');
+    if (senha !== confirmacao) return avisar('As senhas não batem');
     setOcupado(true);
     try {
       const conteudo = await gerarBackup(db, senha);
-      const arquivo = new File(Paths.cache, `merreca-${dataISO(new Date())}.mdbackup`);
+      // data e hora no nome: dois backups no mesmo dia não ficam com o mesmo nome (e não dá para escolher o velho por engano)
+      const agora = new Date();
+      const arquivo = new File(Paths.cache, `merreca-${dataISO(agora)}-${dois(agora.getHours())}h${dois(agora.getMinutes())}.mdbackup`);
       if (arquivo.exists) arquivo.delete();
       arquivo.create();
       await arquivo.write(conteudo);
@@ -54,43 +76,83 @@ export default function TelaBackup() {
       await definirAjuste(db, 'ultimoBackup', dataISO(new Date()));
       mostrarToast('Backup gerado');
     } catch (e) {
-      Alert.alert('Não foi possível gerar o backup', e instanceof Error ? e.message : '');
+      avisar('Não foi possível gerar o backup', e instanceof Error ? e.message : '');
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  /** Troca os dados pelos do backup, guardando antes uma cópia do que está no celular. */
+  async function trocarPelo(dados: ConteudoBackup, comCopia: boolean) {
+    setOcupado(true);
+    try {
+      if (comCopia) {
+        // se a cópia falhar, não restaura: nada é apagado sem ter para onde voltar
+        const copia = await gerarBackup(db, senha);
+        const f = arquivoDeSeguranca();
+        if (f.exists) f.delete();
+        f.create();
+        await f.write(copia);
+        setTemSeguranca(true);
+      }
+      await restaurarBackup(db, dados);
+      setSenha('');
+      avisar(
+        'Backup restaurado',
+        comCopia
+          ? 'Feche e abra o app para ver tudo atualizado. Se faltar algo, volte aqui e toque em "Desfazer a última restauração", com a mesma senha.'
+          : 'Feche e abra o app para ver tudo atualizado.',
+      );
+    } catch (e) {
+      avisar('Erro ao restaurar', `${e instanceof Error ? e.message : ''}\n\nNada foi apagado.`);
     } finally {
       setOcupado(false);
     }
   }
 
   async function restaurar() {
-    if (!senha) return Alert.alert('Digite a senha do backup');
+    if (!senha) return avisar('Digite a senha do backup');
     const escolha = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, type: '*/*' });
     if (escolha.canceled || !escolha.assets?.[0]) return;
     setOcupado(true);
     try {
       const conteudo = await new File(escolha.assets[0].uri).text();
       const dados = await abrirBackup(conteudo, senha);
+      const cmp = await compararComCelular(db, dados);
       setOcupado(false);
-      Alert.alert('Substituir tudo?', 'Os dados atuais deste celular serão trocados pelos do backup.', [
+      const feito = quando(dados.criadoEm);
+      const resumo =
+        `Arquivo: ${escolha.assets[0].name}` +
+        (feito ? `\nFeito em ${feito}` : '') +
+        `\n${cmp.lancamentosNoBackup} lançamentos${cmp.ultimoNoBackup ? ` (o último em ${diaCurto(cmp.ultimoNoBackup)})` : ''}`;
+      const aviso =
+        cmp.perdidos > 0
+          ? `\n\nAtenção: este celular tem ${cmp.perdidos} ${cmp.perdidos === 1 ? 'lançamento que não está' : 'lançamentos que não estão'} nesse arquivo. Talvez ele seja um backup antigo. Se restaurar, ${cmp.perdidos === 1 ? 'ele some' : 'eles somem'}, mas fica uma cópia para desfazer.`
+          : '\n\nAntes de trocar, o app guarda uma cópia do que está no celular, para poder desfazer.';
+      avisar(cmp.perdidos > 0 ? 'Esse backup parece mais antigo' : 'Substituir tudo?', resumo + aviso, [
         { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Restaurar',
-          style: 'destructive',
-          onPress: async () => {
-            setOcupado(true);
-            try {
-              await restaurarBackup(db, dados);
-              setSenha('');
-              Alert.alert('Backup restaurado', 'Feche e abra o app para ver tudo atualizado.');
-            } catch (e) {
-              Alert.alert('Erro ao restaurar', e instanceof Error ? e.message : '');
-            } finally {
-              setOcupado(false);
-            }
-          },
-        },
+        { text: cmp.perdidos > 0 ? 'Restaurar mesmo assim' : 'Restaurar', style: 'destructive', onPress: () => trocarPelo(dados, true) },
       ]);
     } catch (e) {
       setOcupado(false);
-      Alert.alert('Não foi possível abrir', e instanceof Error ? e.message : '');
+      avisar('Não foi possível abrir', e instanceof Error ? e.message : '');
+    }
+  }
+
+  async function desfazer() {
+    if (!senha) return avisar('Digite a senha', 'Use a mesma senha da restauração que você quer desfazer.');
+    setOcupado(true);
+    try {
+      const dados = await abrirBackup(await arquivoDeSeguranca().text(), senha);
+      setOcupado(false);
+      const feito = quando(dados.criadoEm);
+      avisar('Voltar como estava?', `Os dados voltam a ser os de antes da restauração${feito ? ` (${feito})` : ''}.`, [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Voltar', style: 'destructive', onPress: () => trocarPelo(dados, false) },
+      ]);
+    } catch (e) {
+      setOcupado(false);
+      avisar('Não foi possível desfazer', e instanceof Error ? e.message : '');
     }
   }
 
@@ -150,7 +212,10 @@ export default function TelaBackup() {
       ) : modo === 'exportar' ? (
         <Botao texto="Gerar e salvar backup" icone="lock-outline" onPress={exportar} desativado={senha.length < 8 || senha !== confirmacao} />
       ) : (
-        <Botao texto="Escolher arquivo e restaurar" icone="folder-open-outline" onPress={restaurar} desativado={!senha} />
+        <>
+          <Botao texto="Escolher arquivo e restaurar" icone="folder-open-outline" onPress={restaurar} desativado={!senha} />
+          {temSeguranca && <Botao texto="Desfazer a última restauração" icone="undo" variante="secundario" onPress={desfazer} desativado={!senha} />}
+        </>
       )}
 
       <Texto variante="legenda" style={{ marginTop: espaco.lg, lineHeight: 17 }}>

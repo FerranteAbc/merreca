@@ -1,6 +1,6 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { excluirItem, salvarItem, SUGESTOES, type ItemPatrimonio, type TipoItem } from '../db/patrimonio';
 import { espaco, fonte, raio, useTema } from '../tema';
 import { textoParaCentavos } from '../utils/formato';
@@ -8,6 +8,7 @@ import { Texto } from './Texto';
 import { Tocavel } from './Tocavel';
 import { mostrarToast } from './Toast';
 import { Botao, IconeCirculo, Segmentado } from './ui';
+import { avisar } from './Aviso';
 
 const paraTexto = (c: number) => (c / 100).toFixed(2).replace('.', ',');
 
@@ -50,7 +51,7 @@ export function EditorPatrimonio({ visivel, item, tipoInicial, onFechar }: { vis
 
   function excluir() {
     if (!item) return;
-    Alert.alert(`Excluir ${item.nome}?`, undefined, [
+    avisar(`Excluir ${item.nome}?`, undefined, [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Excluir',

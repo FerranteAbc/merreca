@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ItemTransacao } from '../components/ItemTransacao';
@@ -15,6 +15,7 @@ import { espaco, raio, useDinheiro, useTema } from '../tema';
 import { dataISO, formatarData } from '../utils/formato';
 import { useFocoEDados } from '../utils/recarregar';
 import { EditorEvento } from '../components/EditorEvento';
+import { avisar } from '../components/Aviso';
 
 export default function TelaEvento() {
   const db = useSQLiteContext();
@@ -44,7 +45,7 @@ export default function TelaEvento() {
   const dias = evento.inicio && evento.fim ? Math.round((new Date(evento.fim).getTime() - new Date(evento.inicio).getTime()) / 86_400_000) + 1 : 0;
 
   function excluir() {
-    Alert.alert('Excluir evento?', 'Os lançamentos continuam no app, só perdem a marcação deste evento.', [
+    avisar('Excluir evento?', 'Os lançamentos continuam no app, só perdem a marcação deste evento.', [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Excluir',

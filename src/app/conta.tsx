@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Alert, Switch, TextInput, View } from 'react-native';
+import { Switch, TextInput, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { Texto } from '../components/Texto';
 import { mostrarToast } from '../components/Toast';
@@ -12,6 +12,7 @@ import { espaco, fonte, raio, useTema } from '../tema';
 import { formatarReais } from '../utils/formato';
 import { reagendarAvisos } from '../utils/notificacoes';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { avisar } from '../components/Aviso';
 
 const ICONES_CONTA = ['wallet', 'bank', 'credit-card', 'credit-card-outline', 'piggy-bank', 'cash', 'cellphone', 'chart-line', 'safe'];
 
@@ -67,15 +68,15 @@ export default function TelaConta() {
   }
 
   async function salvar() {
-    if (!nome.trim()) return Alert.alert('Dê um nome', tipo === 'cartao' ? 'Ex.: Nubank, Inter' : 'Ex.: Carteira, Poupança');
+    if (!nome.trim()) return avisar('Dê um nome', tipo === 'cartao' ? 'Ex.: Nubank, Inter' : 'Ex.: Carteira, Poupança');
     const centavos = tipo === 'cartao' ? 0 : saldoParaCentavos(saldoInicial);
-    if (centavos === null) return Alert.alert('Saldo inválido', 'Digite um valor como 1.250,00');
+    if (centavos === null) return avisar('Saldo inválido', 'Digite um valor como 1.250,00');
     const lim = saldoParaCentavos(limite) ?? 0;
     const df = Number(fechamento);
     const dv = Number(vencimento);
     if (tipo === 'cartao') {
-      if (!(lim > 0)) return Alert.alert('Informe o limite do cartão');
-      if (!(df >= 1 && df <= 31 && dv >= 1 && dv <= 31)) return Alert.alert('Dias inválidos', 'Fechamento e vencimento vão de 1 a 31.');
+      if (!(lim > 0)) return avisar('Informe o limite do cartão');
+      if (!(df >= 1 && df <= 31 && dv >= 1 && dv <= 31)) return avisar('Dias inválidos', 'Fechamento e vencimento vão de 1 a 31.');
     }
     await salvarConta(db, { id, nome, icone, cor, saldoInicial: centavos, ativa, tipo, limite: lim, diaFechamento: df || 1, diaVencimento: dv || 10, finalCartao });
     reagendarAvisos(db);

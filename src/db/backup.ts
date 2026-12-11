@@ -7,8 +7,9 @@ import { scryptAsync } from '@noble/hashes/scrypt.js';
 import { getRandomBytes } from 'expo-crypto';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-// ordem importa na restauração por causa das chaves estrangeiras
-const TABELAS = [
+// ordem preferida na restauração (chaves estrangeiras). Tabela nova que não estiver aqui entra
+// sozinha no fim: o backup sempre leva TODAS as tabelas do banco, mesmo as de versões futuras.
+export const TABELAS_CONHECIDAS = [
   'categorias',
   'contas',
   'servicos',
@@ -82,6 +83,15 @@ export function deBase64(s: string) {
   return out.slice(0, j);
 }
 
+/** Todas as tabelas do banco, na ordem de restauração. Nomes vêm do próprio SQLite, nunca de um arquivo. */
+export async function tabelasDoBanco(db: SQLiteDatabase) {
+  const existentes = (
+    await db.getAllAsync<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+  ).map((t) => t.name);
+  const conhecidas = TABELAS_CONHECIDAS.filter((t) => existentes.includes(t));
+  return [...conhecidas, ...existentes.filter((t) => !(TABELAS_CONHECIDAS as readonly string[]).includes(t))];
+}
+
 async function derivarChave(senha: string, sal: Uint8Array) {
   return scryptAsync(utf8ToBytes(senha.normalize('NFKC')), sal, PARAMS_SCRYPT);
 }
@@ -89,7 +99,7 @@ async function derivarChave(senha: string, sal: Uint8Array) {
 /** Gera o conteúdo do arquivo de backup (texto JSON com os dados cifrados). */
 export async function gerarBackup(db: SQLiteDatabase, senha: string, aleatorio: (n: number) => Uint8Array = getRandomBytes) {
   const dados: Record<string, unknown[]> = {};
-  for (const t of TABELAS) dados[t] = await db.getAllAsync(`SELECT * FROM ${t}`);
+  for (const t of await tabelasDoBanco(db)) dados[t] = await db.getAllAsync(`SELECT * FROM "${t}"`);
   const versaoBanco = (await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version ?? 0;
 
   const sal = aleatorio(16);
@@ -109,7 +119,7 @@ export async function gerarBackup(db: SQLiteDatabase, senha: string, aleatorio: 
 
 /** Decifra e confere o arquivo. Lança erro com mensagem amigável se a senha estiver errada. */
 export async function abrirBackup(conteudo: string, senha: string) {
-  let arq: { formato?: string; kdf: { sal: string; N: number; r: number; p: number }; cifra: { nonce: string }; dados: string };
+  let arq: { formato?: string; criado_em?: string; kdf: { sal: string; N: number; r: number; p: number }; cifra: { nonce: string }; dados: string };
   try {
     arq = JSON.parse(conteudo);
   } catch {
@@ -124,14 +134,40 @@ export async function abrirBackup(conteudo: string, senha: string) {
   try {
     // GCM confere a integridade: senha errada ou arquivo alterado = erro
     const texto = bytesToUtf8(gcm(chave, deBase64(arq.cifra.nonce)).decrypt(deBase64(arq.dados)));
-    return JSON.parse(texto) as { versaoBanco: number; dados: Record<string, Record<string, unknown>[]> };
+    const conteudo = JSON.parse(texto) as ConteudoBackup;
+    return { ...conteudo, criadoEm: typeof arq.criado_em === 'string' ? arq.criado_em : null };
   } catch {
     throw new Error('Senha incorreta ou arquivo corrompido.');
   }
 }
 
+export type ConteudoBackup = { versaoBanco: number; dados: Record<string, Record<string, unknown>[]>; criadoEm?: string | null };
+
+const chaveLancamento = (t: Record<string, unknown>) =>
+  [t.tipo, t.valor_centavos, t.data, t.categoria_id, t.conta_id, t.comentario ?? ''].join('|');
+
+/**
+ * O que o backup tem e o que se perderia ao restaurar: lançamentos deste celular que não estão no arquivo
+ * (feitos depois do backup, por exemplo). Serve para avisar antes de trocar tudo.
+ */
+export async function compararComCelular(db: SQLiteDatabase, conteudo: ConteudoBackup) {
+  const doBackup = conteudo.dados.transacoes ?? [];
+  const doCelular = await db.getAllAsync<Record<string, unknown>>('SELECT tipo, valor_centavos, data, categoria_id, conta_id, comentario FROM transacoes');
+  const restam = new Map<string, number>();
+  for (const t of doBackup) restam.set(chaveLancamento(t), (restam.get(chaveLancamento(t)) ?? 0) + 1);
+  let perdidos = 0;
+  for (const t of doCelular) {
+    const k = chaveLancamento(t);
+    const n = restam.get(k) ?? 0;
+    if (n > 0) restam.set(k, n - 1);
+    else perdidos++;
+  }
+  const datas = doBackup.map((t) => String(t.data ?? '')).filter(Boolean).sort();
+  return { lancamentosNoBackup: doBackup.length, lancamentosNoCelular: doCelular.length, ultimoNoBackup: datas.at(-1) ?? null, perdidos };
+}
+
 /** Substitui todos os dados do app pelos do backup. */
-export async function restaurarBackup(db: SQLiteDatabase, conteudo: { versaoBanco: number; dados: Record<string, Record<string, unknown>[]> }) {
+export async function restaurarBackup(db: SQLiteDatabase, conteudo: ConteudoBackup) {
   const atual = (await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version ?? 0;
   if (conteudo.versaoBanco > atual) throw new Error('Esse backup é de uma versão mais nova do app. Atualize o app primeiro.');
 
@@ -142,21 +178,22 @@ export async function restaurarBackup(db: SQLiteDatabase, conteudo: { versaoBanc
       `SELECT chave, valor FROM ajustes WHERE chave IN (${AJUSTES_DO_APARELHO.map(() => '?').join(', ')})`,
       AJUSTES_DO_APARELHO,
     );
+    const tabelas = await tabelasDoBanco(db);
     await db.withTransactionAsync(async () => {
-      for (const t of [...TABELAS].reverse()) await db.execAsync(`DELETE FROM ${t};`);
-      for (const t of TABELAS) {
+      for (const t of [...tabelas].reverse()) await db.execAsync(`DELETE FROM "${t}";`);
+      for (const t of tabelas) {
         const linhas = conteudo.dados[t] ?? [];
         const colunasValidas = new Set(
-          (await db.getAllAsync<{ name: string }>(`PRAGMA table_info(${t})`)).map((c) => c.name),
+          (await db.getAllAsync<{ name: string }>(`PRAGMA table_info("${t}")`)).map((c) => c.name),
         );
         for (const linha of linhas) {
-          // só aceita colunas que existem (o nome da tabela vem da lista fixa acima, nunca do arquivo)
+          // só aceita colunas que existem (o nome da tabela vem do próprio banco, nunca do arquivo)
           // fotos de comprovante não vão no backup: um caminho vindo do arquivo nunca é aceito
           const cols = Object.keys(linha).filter((c) => colunasValidas.has(c) && !(t === 'transacoes' && c === 'comprovante') && !(t === 'caixinhas' && c === 'foto'));
           if (t === 'ajustes' && AJUSTES_DO_APARELHO.includes(String(linha.chave))) continue;
           if (!cols.length) continue;
           await db.runAsync(
-            `INSERT INTO ${t} (${cols.map((c) => `"${c}"`).join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
+            `INSERT INTO "${t}" (${cols.map((c) => `"${c}"`).join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
             cols.map((c) => linha[c] as string | number | null),
           );
         }

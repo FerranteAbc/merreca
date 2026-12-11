@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Alert, Switch, TextInput, View } from 'react-native';
+import { Switch, TextInput, View } from 'react-native';
 import { Texto } from '../components/Texto';
 import { Tocavel } from '../components/Tocavel';
 import { mostrarToast } from '../components/Toast';
@@ -14,6 +14,7 @@ import { espaco, fonte, raio, useTema } from '../tema';
 import { reagendarAvisos } from '../utils/notificacoes';
 import { textoParaCentavos } from '../utils/formato';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { avisar } from '../components/Aviso';
 
 /** Criar/editar um gasto (ou receita) fixo mensal. Aceita valores pré-preenchidos do caçador de assinaturas. */
 export default function TelaRecorrente() {
@@ -67,9 +68,9 @@ export default function TelaRecorrente() {
   async function salvar() {
     const centavos = textoParaCentavos(valor);
     const d = Number(dia);
-    if (centavos === null) return Alert.alert('Valor inválido', 'Digite um valor como 1.500,00');
-    if (categoriaId === null || contaId === null) return Alert.alert('Escolha a categoria e a conta');
-    if (!(d >= 1 && d <= 31)) return Alert.alert('Dia inválido', 'Use um dia de 1 a 31.');
+    if (centavos === null) return avisar('Valor inválido', 'Digite um valor como 1.500,00');
+    if (categoriaId === null || contaId === null) return avisar('Escolha a categoria e a conta');
+    if (!(d >= 1 && d <= 31)) return avisar('Dia inválido', 'Use um dia de 1 a 31.');
     await salvarRecorrente(db, { id, tipo, valorCentavos: centavos, categoriaId, servicoId, contaId, dia: d, descricao, ativa, jaPagoEsteMes: jaPago });
     // lança na hora o que já venceu (antes só acontecia ao reabrir o app)
     const lancados = await gerarRecorrentes(db);
@@ -80,7 +81,7 @@ export default function TelaRecorrente() {
 
   function apagar() {
     if (!id) return;
-    Alert.alert('Apagar gasto fixo?', 'Os lançamentos já feitos continuam no extrato.', [
+    avisar('Apagar gasto fixo?', 'Os lançamentos já feitos continuam no extrato.', [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Apagar',

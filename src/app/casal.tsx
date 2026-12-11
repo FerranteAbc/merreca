@@ -3,7 +3,7 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { comTransicao } from '../components/DepoisDaTransicao';
@@ -16,6 +16,7 @@ import { calcularAcerto, compartilharTransacao, configCasal, gerarArquivoCasal, 
 import { espaco, fonte, raio, useDinheiro, useTema } from '../tema';
 import { dataISO, formatarData } from '../utils/formato';
 import { useFocoEDados } from '../utils/recarregar';
+import { avisar } from '../components/Aviso';
 
 type Recente = { id: number; data: string; valor_centavos: number; comentario: string | null; categoria: string; icone: string; cor: string };
 
@@ -64,7 +65,7 @@ function TelaCasal() {
   }
 
   async function enviar() {
-    if (codigo.trim().length < 6) return Alert.alert('Falta o código', 'Gere um código e passe para seu par (ou digite o que ele gerou). Os dois precisam usar o mesmo.');
+    if (codigo.trim().length < 6) return avisar('Falta o código', 'Gere um código e passe para seu par (ou digite o que ele gerou). Os dois precisam usar o mesmo.');
     setOcupado(true);
     try {
       const conteudo = await gerarArquivoCasal(db, nome, codigo);
@@ -81,14 +82,14 @@ function TelaCasal() {
         }
       }, 60_000);
     } catch (e) {
-      Alert.alert('Não deu para gerar', e instanceof Error ? e.message : '');
+      avisar('Não deu para gerar', e instanceof Error ? e.message : '');
     } finally {
       setOcupado(false);
     }
   }
 
   async function receber() {
-    if (codigo.trim().length < 6) return Alert.alert('Falta o código', 'Digite o mesmo código que seu par usou.');
+    if (codigo.trim().length < 6) return avisar('Falta o código', 'Digite o mesmo código que seu par usou.');
     const escolha = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, type: '*/*' });
     if (escolha.canceled || !escolha.assets?.[0]) return;
     setOcupado(true);
@@ -104,14 +105,14 @@ function TelaCasal() {
       mostrarToast(r.novos ? `${r.novos} gasto${r.novos > 1 ? 's' : ''} de ${r.de || nomePar} recebido${r.novos > 1 ? 's' : ''}` : 'Tudo já estava em dia');
       carregar();
     } catch (e) {
-      Alert.alert('Não deu para ler', e instanceof Error ? e.message : '');
+      avisar('Não deu para ler', e instanceof Error ? e.message : '');
     } finally {
       setOcupado(false);
     }
   }
 
   function acertar() {
-    Alert.alert('Marcar como acertado?', 'Os gastos em aberto saem da conta. Peça para seu par apertar também (ou mande o arquivo de novo).', [
+    avisar('Marcar como acertado?', 'Os gastos em aberto saem da conta. Peça para seu par apertar também (ou mande o arquivo de novo).', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Acertamos', onPress: async () => (await marcarAcertado(db), carregar(), mostrarToast('Tudo acertado 🤝')) },
     ]);
@@ -176,7 +177,7 @@ function TelaCasal() {
                   escala={0.99}
                   onLongPress={() =>
                     g.pagou === 'eu'
-                      ? Alert.alert('Tirar dos gastos da casa?', g.descricao, [
+                      ? avisar('Tirar dos gastos da casa?', g.descricao, [
                           { text: 'Cancelar', style: 'cancel' },
                           { text: 'Tirar', style: 'destructive', onPress: async () => (await removerGastoCasal(db, g.uid), carregar()) },
                         ])
@@ -243,7 +244,7 @@ function TelaCasal() {
             O arquivo vai cifrado com esse código: mesmo que alguém pegue o arquivo no WhatsApp, não consegue ler. Não mande o código junto com o arquivo.
           </Texto>
         </Card>
-        <Botao texto="Como funciona" variante="secundario" icone="help-circle-outline" onPress={() => Alert.alert('Modo casal', '1. Cada um adiciona os gastos da casa que pagou.\n2. Toque em "Enviar meus gastos" e mande o arquivo para seu par.\n3. Seu par toca em "Receber do par" e escolhe o arquivo (e faz o mesmo de volta).\n4. O app mostra quem deve quanto. Depois de acertar, toquem em "Acertamos".')} />
+        <Botao texto="Como funciona" variante="secundario" icone="help-circle-outline" onPress={() => avisar('Modo casal', '1. Cada um adiciona os gastos da casa que pagou.\n2. Toque em "Enviar meus gastos" e mande o arquivo para seu par.\n3. Seu par toca em "Receber do par" e escolhe o arquivo (e faz o mesmo de volta).\n4. O app mostra quem deve quanto. Depois de acertar, toquem em "Acertamos".')} />
       </ScrollView>
 
       {/* escolher gastos para dividir */}

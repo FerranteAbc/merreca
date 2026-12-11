@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Alert, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Texto } from '../components/Texto';
 import { Tocavel } from '../components/Tocavel';
@@ -14,6 +14,7 @@ import { sincronizarAgenda } from '../utils/agendaCelular';
 import { dataISO, textoParaCentavos } from '../utils/formato';
 import { avisarMudancaDeDados } from '../utils/recarregar';
 import { reagendarAvisos } from '../utils/notificacoes';
+import { avisar } from '../components/Aviso';
 
 type Tipo = 'boleto' | 'lembrete';
 
@@ -84,13 +85,13 @@ export default function TelaItemAgenda() {
       if (!disfarce) sincronizarAgenda(db).catch(() => {});
       router.back();
     } catch (e) {
-      Alert.alert('Não deu para salvar', e instanceof Error ? e.message : '');
+      avisar('Não deu para salvar', e instanceof Error ? e.message : '');
     }
   }
 
   function apagar() {
     if (!id) return;
-    Alert.alert('Apagar da agenda?', titulo, [
+    avisar('Apagar da agenda?', titulo, [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Apagar',

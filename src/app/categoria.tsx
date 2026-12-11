@@ -1,7 +1,7 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Switch, TextInput, View } from 'react-native';
+import { Switch, TextInput, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { Texto } from '../components/Texto';
 import { mostrarToast } from '../components/Toast';
@@ -11,6 +11,7 @@ import { ICONES_DISPONIVEIS, PALETA, type TipoTransacao } from '../constants/cat
 import { listarServicos, obterCategoria, salvarCategoria, type Servico } from '../db/banco';
 import { espaco, fonte, raio, useTema } from '../tema';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { avisar } from '../components/Aviso';
 
 /** Criar (?tipo=despesa) ou editar (?id=3) uma categoria. */
 export default function TelaCategoria() {
@@ -45,7 +46,7 @@ export default function TelaCategoria() {
   }, [db, id]);
 
   async function salvar() {
-    if (!nome.trim()) return Alert.alert('Dê um nome para a categoria');
+    if (!nome.trim()) return avisar('Dê um nome para a categoria');
     await salvarCategoria(db, { id, nome, icone, cor, tipo, ativa });
     mostrarToast(id ? 'Categoria atualizada' : 'Categoria criada');
     router.back();

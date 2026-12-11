@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo, useState } from 'react';
-import { Alert, Modal, Platform, Pressable, ScrollView, Switch, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, Switch, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Texto } from '../components/Texto';
@@ -18,6 +18,7 @@ import { avisarMudancaDeDados, useFocoEDados } from '../utils/recarregar';
 import { reagendarAvisos } from '../utils/notificacoes';
 
 import { comTransicao } from '../components/DepoisDaTransicao';
+import { avisar } from '../components/Aviso';
 const SEMANA = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
 function diasAte(data: string, hoje: string) {
@@ -103,7 +104,7 @@ function TelaAgenda() {
       carregar();
       sincronizar();
     } catch (e) {
-      Alert.alert('Não deu para lançar', e instanceof Error ? e.message : '');
+      avisar('Não deu para lançar', e instanceof Error ? e.message : '');
     }
   }
 
@@ -124,7 +125,7 @@ function TelaAgenda() {
   function opcoes(i: ItemAgenda) {
     if (!i.agendaId) return abrir(i);
     const id = i.agendaId;
-    Alert.alert(i.titulo, undefined, [
+    avisar(i.titulo, undefined, [
       { text: 'Cancelar', style: 'cancel' },
       ...(i.pago && i.valor !== null
         ? [
@@ -159,9 +160,9 @@ function TelaAgenda() {
       mostrarToast('Lembretes tirados da sua agenda');
       return carregar();
     }
-    if (!(await pedirPermissaoAgenda())) return Alert.alert('Sem acesso à agenda', 'Permita o acesso à agenda nas configurações do Android para sincronizar.');
+    if (!(await pedirPermissaoAgenda())) return avisar('Sem acesso à agenda', 'Permita o acesso à agenda nas configurações do Android para sincronizar.');
     const agendas = await agendasGravaveis();
-    if (!agendas.length) return Alert.alert('Nenhuma agenda', 'Adicione sua conta Google no celular (Configurações > Contas) e tente de novo.');
+    if (!agendas.length) return avisar('Nenhuma agenda', 'Adicione sua conta Google no celular (Configurações > Contas) e tente de novo.');
     setEscolhendo(agendas);
   }
 
@@ -178,7 +179,7 @@ function TelaAgenda() {
   }
 
   async function ligarLeitura(ligar: boolean) {
-    if (ligar && !(await pedirPermissaoAgenda())) return Alert.alert('Sem acesso à agenda', 'Permita o acesso à agenda nas configurações do Android.');
+    if (ligar && !(await pedirPermissaoAgenda())) return avisar('Sem acesso à agenda', 'Permita o acesso à agenda nas configurações do Android.');
     await definirAjuste(db, 'agendaLerCelular', ligar ? '1' : '0');
     carregar();
     if (ligar) sincronizar();

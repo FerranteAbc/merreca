@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Modal, ScrollView, View } from 'react-native';
+import { Modal, ScrollView, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { autenticar, biometriaDisponivel } from '../components/Bloqueio';
@@ -14,6 +14,7 @@ import { definirPin, limparAcessos, listarAcessos, removerPin, temPin, type Aces
 import { espaco, raio, useTema } from '../tema';
 
 import { comTransicao } from '../components/DepoisDaTransicao';
+import { avisar } from '../components/Aviso';
 const ROTULO_METODO: Record<Acesso['m'], string> = {
   biometria: 'Digital / rosto',
   pin: 'PIN do app',
@@ -121,7 +122,7 @@ function TelaSeguranca() {
   }
 
   function remover(tipo: TipoPin) {
-    Alert.alert(
+    avisar(
       tipo === 'app' ? 'Remover PIN do app?' : 'Remover PIN de disfarce?',
       tipo === 'app' ? 'O desbloqueio volta a ser só pela digital ou senha do celular. O PIN de disfarce também é removido.' : undefined,
       [

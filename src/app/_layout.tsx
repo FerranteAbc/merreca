@@ -15,6 +15,7 @@ import { View } from 'react-native';
 import { Bloqueio } from '../components/Bloqueio';
 import { Carregando } from '../components/Carregando';
 import { ToastHost } from '../components/Toast';
+import { AvisoHost } from '../components/Aviso';
 import { BotaoCirculo } from '../components/ui';
 import { definirAjuste, migrarBanco, NOME_BANCO } from '../db/banco';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -102,6 +103,7 @@ function Navegacao() {
         <Stack.Screen name="conta" options={{ title: 'Conta', presentation: 'modal', animation: 'slide_from_bottom' }} />
       </Stack>
       <ToastHost />
+      <AvisoHost />
       <Bloqueio />
       {intro && <Carregando />}
     </View>

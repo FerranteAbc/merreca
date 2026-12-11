@@ -1,6 +1,6 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { Alert, ScrollView, TextInput, View } from 'react-native';
+import { ScrollView, TextInput, View } from 'react-native';
 import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { comTransicao } from '../components/DepoisDaTransicao';
@@ -12,6 +12,7 @@ import { listarContas } from '../db/banco';
 import { adicionarItem, excluirItem, finalizarCompra, limiteDoMercado, listarItens, marcarItem, totalItens, type ItemLista } from '../db/listaCompras';
 import { espaco, fonte, raio, useDinheiro, useTema } from '../tema';
 import { avisarMudancaDeDados, useFocoEDados } from '../utils/recarregar';
+import { avisar } from '../components/Aviso';
 
 type Limite = Awaited<ReturnType<typeof limiteDoMercado>>;
 
@@ -45,7 +46,7 @@ function TelaListaCompras() {
   const passa = cabe !== null && estimado > cabe;
 
   async function pagar(valor: number) {
-    if (!lim) return Alert.alert('Sem categoria Mercado', 'Crie uma categoria chamada Mercado para lançar a compra.');
+    if (!lim) return avisar('Sem categoria Mercado', 'Crie uma categoria chamada Mercado para lançar a compra.');
     const contas = await listarContas(db);
     const conta = contas.find((x) => x.tipo !== 'cartao') ?? contas[0];
     if (!conta) return;

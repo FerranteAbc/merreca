@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Alert, Switch, TextInput, View } from 'react-native';
+import { Switch, TextInput, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { Texto } from '../components/Texto';
 import { mostrarToast } from '../components/Toast';
@@ -10,6 +10,7 @@ import { ICONES_DISPONIVEIS, PALETA } from '../constants/categorias';
 import { obterCategoria, obterServico, salvarServico } from '../db/banco';
 import { espaco, fonte, useTema } from '../tema';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { avisar } from '../components/Aviso';
 
 // ícones extras que fazem sentido para serviços e lugares
 const ICONES_SERVICO = [
@@ -51,7 +52,7 @@ export default function TelaServico() {
   }, [db, categoriaId]);
 
   async function salvar() {
-    if (!nome.trim()) return Alert.alert('Dê um nome', 'Ex.: Spotify, Padaria do bairro, Uber');
+    if (!nome.trim()) return avisar('Dê um nome', 'Ex.: Spotify, Padaria do bairro, Uber');
     if (!categoriaId) return;
     await salvarServico(db, { id, nome, icone, cor, categoriaId, ativa });
     mostrarToast(id ? 'Serviço atualizado' : `${nome.trim()} adicionado`);

@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AnelNota } from '../components/AnelNota';
@@ -14,6 +14,7 @@ import { avaliarDesafios, comecarDesafio, desafioAtual, desistirDesafio, histori
 import { espaco, fonte, raio, useDinheiro, useTema } from '../tema';
 import { formatarData } from '../utils/formato';
 import { useFocoEDados } from '../utils/recarregar';
+import { avisar } from '../components/Aviso';
 
 type Cat = { id: number; nome: string; icone: string; cor: string; total: number };
 
@@ -60,7 +61,7 @@ function TelaDesafios() {
       mostrarToast('Valendo! 7 dias a partir de hoje 💪');
       carregar();
     } catch (e) {
-      Alert.alert('Não deu', e instanceof Error ? e.message : '');
+      avisar('Não deu', e instanceof Error ? e.message : '');
     }
   }
 
@@ -108,7 +109,7 @@ function TelaDesafios() {
             </Texto>
             <Tocavel
               onPress={() =>
-                Alert.alert('Desistir do desafio?', 'Ele não conta como vencido.', [
+                avisar('Desistir do desafio?', 'Ele não conta como vencido.', [
                   { text: 'Continuar', style: 'cancel' },
                   { text: 'Desistir', style: 'destructive', onPress: async () => (await desistirDesafio(db, atual.d.id), carregar()) },
                 ])
