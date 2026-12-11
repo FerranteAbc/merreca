@@ -4,7 +4,7 @@
 
 ![Abertura, carregamento e ícone do Merreca](docs/telas-abertura.png)
 
-![Início e Extrato do Merreca, com os valores ocultos pelo botão de olho](docs/telas-app.png)
+![Início, Extrato e Planejar do Merreca, com os valores ocultos pelo botão de olho](docs/telas-app.png)
 
 **Stack:** React Native · Expo SDK 58 · TypeScript · SQLite com SQLCipher · Reanimated · EAS Build
 
