@@ -6,7 +6,7 @@ import { AppRegistry } from 'react-native';
 import { definirAjuste, NOME_BANCO, obterAjustes, VERSAO_ATUAL } from './db/banco';
 import { aplicarChaveDoBanco } from './db/cifra';
 import { importarPendentes, montarSugestoes, pendentesNativas } from './db/importarNotificacoes';
-import { avisarLancamentosNoCelular, avisarParaConfirmar, reagendarAvisos } from './utils/notificacoes';
+import { avisarLancamentosNoCelular, avisarParaConfirmar, reagendarAvisos, avisarFaturaPaga } from './utils/notificacoes';
 import { avisarMudancaDeDados } from './utils/recarregar';
 import { atualizarWidget } from './widget/tarefa';
 
@@ -22,13 +22,14 @@ async function importarEmSegundoPlano() {
     if ((v?.user_version ?? 0) !== VERSAO_ATUAL) return;
     await db.execAsync('PRAGMA foreign_keys = ON;');
 
-    const { feitos: lidas, boletos } = await importarPendentes(db);
+    const { feitos: lidas, boletos, faturas } = await importarPendentes(db);
+    if (faturas.length) await avisarFaturaPaga(db, faturas);
     if (lidas.length) await avisarLancamentosNoCelular(db, lidas);
     if (boletos.length) {
       await avisarParaConfirmar(db, boletos.map((b) => ({ descricao: b.titulo, valor: b.valor })));
       await reagendarAvisos(db); // lembrete na véspera do vencimento
     }
-    if (lidas.length || boletos.length) {
+    if (lidas.length || boletos.length || faturas.length) {
       avisarMudancaDeDados(); // se o app estiver aberto, as telas se atualizam
       await atualizarWidget(db);
     }

@@ -236,6 +236,38 @@ export async function avisarParaConfirmar(db: SQLiteDatabase, itens: { descricao
   }
 }
 
+/** "Recebemos seu pagamento" do banco do cartão: avisa que a fatura teve baixa (e que não virou compra). */
+export async function avisarFaturaPaga(db: SQLiteDatabase, itens: { cartao: string; cartaoId: number; valor: number }[]) {
+  if (!itens.length) return;
+  try {
+    if (!(await Notifications.getPermissionsAsync()).granted) return;
+    const ocultar = (await obterAjustes(db)).ocultarValores === '1';
+    if (Platform.OS === 'android') {
+      /* eslint-disable import/namespace -- enums vêm de um export * que o plugin não enxerga */
+      await Notifications.setNotificationChannelAsync(CANAL_LANCAMENTOS, {
+        name: 'Compras lançadas',
+        importance: Notifications.AndroidImportance.DEFAULT,
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
+      });
+      /* eslint-enable import/namespace */
+    }
+    const um = itens.length === 1 ? itens[0] : null;
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: um ? `💳 Fatura do ${um.cartao}: pagamento anotado` : `💳 ${itens.length} pagamentos de fatura anotados`,
+        body: um
+          ? `${ocultar ? 'O pagamento' : `O pagamento de ${formatarReais(um.valor)}`} abateu a fatura. Não entrou como compra ✅`
+          : 'Abateram as faturas dos cartões. Não entraram como compra ✅',
+        data: { url: um ? `/cartao?id=${um.cartaoId}` : '/contas' },
+        ...(Platform.OS === 'android' ? { channelId: CANAL_LANCAMENTOS } : {}),
+      },
+      trigger: null,
+    });
+  } catch {
+    // é só um aviso
+  }
+}
+
 /** Gasto fora do normal (ex.: delivery 3x maior que o normal na semana): um aviso por item por semana. */
 export async function avisarForaDoPadrao(db: SQLiteDatabase) {
   if (!(await Notifications.getPermissionsAsync()).granted) return;

@@ -7,7 +7,8 @@ import { interpretar, normalizar } from '../utils/interpretar';
 import { lerNotificacaoBanco } from '../utils/notificacaoBanco';
 import { definirAjuste, excluirTransacao, listarContas, listarTodasCategorias, listarTodosServicos, obterAjustes, type Conta } from './banco';
 import { anotarBoletoDaNotificacao } from './agenda';
-import { registrarLancamento } from './extras';
+import { faturasDoCartao, registrarLancamento, transferir } from './extras';
+import { mesDaFatura } from '../utils/fatura';
 
 export type Sugestao = {
   notificacao: NotificacaoBanco;
@@ -23,6 +24,8 @@ export type Sugestao = {
   confirmar: boolean;
   /** boleto novo: vai para a Agenda em vez de virar gasto */
   boleto: { vencimento: string | null } | null;
+  /** pagamento da fatura do cartão: vira um pagamento da fatura (sai da conta, abate a fatura), nunca uma compra */
+  pagamentoFatura?: { cartaoId: number; deContaId: number; cartao: string } | null;
 };
 
 export type Importado = { tid: number; banco: string; descricao: string; valor: number; tipo: 'despesa' | 'renda'; quando: number; conta?: string };
@@ -109,6 +112,14 @@ export async function montarSugestoes(db: SQLiteDatabase, fila: NotificacaoBanco
       ignoradas.push(n.id);
       continue;
     }
+    if (lida.pagamentoFatura) {
+      const fatura = await sugestaoDeFatura(db, n, lida.valorCentavos, contas, aceitas);
+      if (fatura) {
+        sugestoes.push(fatura);
+        aceitas.push(fatura);
+      } else ignoradas.push(n.id); // sem cartão para abater ou já anotado: de todo jeito não é compra
+      continue;
+    }
     // reaproveita o "cérebro" do Assistente para achar categoria e serviço pelo nome da loja
     const base = interpretar(`${lida.estabelecimento || 'compra'} 1`, categorias, servicos, contas);
     const doTipo = categorias.filter((c) => c.tipo === lida.tipo);
@@ -171,10 +182,73 @@ export async function montarSugestoes(db: SQLiteDatabase, fila: NotificacaoBanco
     sugestoes.push(sugestao);
     aceitas.push(sugestao);
   }
-  return { sugestoes, ignoradas };
+  // o mesmo pagamento de fatura avisado pelo lado da conta ("Pagamento de R$ 1.600,00 realizado"): não é compra
+  const faturas = sugestoes.filter((x) => x.pagamentoFatura);
+  const finais = sugestoes.filter((x) => {
+    if (x.pagamentoFatura || x.tipo !== 'despesa') return true;
+    const eco = faturas.some((f) => f.valorCentavos === x.valorCentavos && Math.abs(f.notificacao.quando - x.notificacao.quando) <= JANELA_ECO_MS);
+    if (eco) ignoradas.push(x.notificacao.id);
+    return !eco;
+  });
+  return { sugestoes: finais, ignoradas };
+}
+
+/** Acha o cartão que recebeu o pagamento e a conta de onde o dinheiro saiu. */
+async function sugestaoDeFatura(db: SQLiteDatabase, n: NotificacaoBanco, valorCentavos: number, contas: Conta[], aceitas: Sugestao[]): Promise<Sugestao | null> {
+  const cartoes = contas.filter((c) => c.tipo === 'cartao');
+  const achado = contaDoBanco(n.banco, true, contas, `${n.titulo} ${n.texto}`);
+  const cartao = cartoes.find((c) => c.id === achado) ?? (cartoes.length === 1 ? cartoes[0] : undefined);
+  if (!cartao) return null;
+  // eco: o mesmo pagamento avisado duas vezes na mesma leva
+  if (aceitas.some((a) => a.pagamentoFatura?.cartaoId === cartao.id && a.valorCentavos === valorCentavos && Math.abs(a.notificacao.quando - n.quando) <= JANELA_ECO_MS)) return null;
+  const data = dataISO(new Date(n.quando));
+  // você já anotou esse pagamento (na tela do cartão, por exemplo)
+  const jaPago = await db.getFirstAsync<{ id: number }>(
+    `SELECT id FROM transferencias WHERE para_conta_id = ? AND valor_centavos = ? AND data BETWEEN date(?, '-2 day') AND date(?, '+2 day')`,
+    [cartao.id, valorCentavos, data, data],
+  );
+  if (jaPago) return null;
+  // de onde saiu: a conta do mesmo banco; senão a que você usou da última vez para pagar esse cartão; senão a primeira conta
+  const naoCartao = contas.filter((c) => c.tipo !== 'cartao');
+  const mesmoBanco = contaDoBanco(n.banco, false, naoCartao, `${n.titulo} ${n.texto}`);
+  const ultima = await db.getFirstAsync<{ de_conta_id: number }>('SELECT de_conta_id FROM transferencias WHERE para_conta_id = ? ORDER BY data DESC, id DESC LIMIT 1', [cartao.id]);
+  const de = naoCartao.find((c) => c.id === mesmoBanco) ?? naoCartao.find((c) => c.id === ultima?.de_conta_id) ?? naoCartao[0];
+  if (!de) return null;
+  return {
+    notificacao: n,
+    tipo: 'despesa',
+    valorCentavos,
+    categoriaId: 0,
+    servicoId: null,
+    contaId: cartao.id,
+    data,
+    comentario: `Fatura ${cartao.nome}`,
+    duplicada: false,
+    confirmar: false,
+    boleto: null,
+    pagamentoFatura: { cartaoId: cartao.id, deContaId: de.id, cartao: cartao.nome },
+  };
+}
+
+/** Dá baixa na fatura: abate a mais antiga que ainda deve; sem dívida, adianta a fatura atual. */
+export async function registrarPagamentoFatura(db: SQLiteDatabase, p: { cartaoId: number; deContaId: number; valorCentavos: number; data: string }) {
+  const cartao = await db.getFirstAsync<{ id: number; nome: string; dia_fechamento: number; dia_vencimento: number }>(
+    "SELECT id, nome, dia_fechamento, dia_vencimento FROM contas WHERE id = ? AND tipo = 'cartao'",
+    [p.cartaoId],
+  );
+  if (!cartao) return null;
+  const atual = mesDaFatura(p.data, cartao.dia_fechamento, cartao.dia_vencimento);
+  const devendo = (await faturasDoCartao(db, cartao)).filter((f) => f.mes <= atual && f.total - f.pago > 0);
+  const mes = devendo[0]?.mes ?? atual;
+  await transferir(db, { de: p.deContaId, para: cartao.id, valorCentavos: p.valorCentavos, data: p.data, fatura: mes, descricao: `Fatura ${cartao.nome}` });
+  return { cartao: cartao.nome, mes };
 }
 
 export async function registrarSugestao(db: SQLiteDatabase, s: Sugestao) {
+  if (s.pagamentoFatura) {
+    await registrarPagamentoFatura(db, { cartaoId: s.pagamentoFatura.cartaoId, deContaId: s.pagamentoFatura.deContaId, valorCentavos: s.valorCentavos, data: s.data });
+    return 0; // não é lançamento: é pagamento da fatura
+  }
   const tid = await registrarLancamento(db, {
     tipo: s.tipo,
     valorCentavos: s.valorCentavos,
@@ -219,10 +293,10 @@ let importando = false;
  * Importa a fila. O app aberto e a tarefa em segundo plano podem chamar ao mesmo tempo:
  * só uma roda por vez, para não lançar a mesma compra duas vezes.
  */
-export type ResultadoImportacao = { feitos: Importado[]; boletos: { titulo: string; valor: number }[] };
+export type ResultadoImportacao = { feitos: Importado[]; boletos: { titulo: string; valor: number }[]; faturas: { cartao: string; cartaoId: number; valor: number }[] };
 
 export async function importarPendentes(db: SQLiteDatabase): Promise<ResultadoImportacao> {
-  if (!LeitorNotificacoes || importando) return { feitos: [], boletos: [] };
+  if (!LeitorNotificacoes || importando) return { feitos: [], boletos: [], faturas: [] };
   importando = true;
   try {
     return await importarFila(db);
@@ -232,7 +306,7 @@ export async function importarPendentes(db: SQLiteDatabase): Promise<ResultadoIm
 }
 
 async function importarFila(db: SQLiteDatabase): Promise<ResultadoImportacao> {
-  const vazio: ResultadoImportacao = { feitos: [], boletos: [] };
+  const vazio: ResultadoImportacao = { feitos: [], boletos: [], faturas: [] };
   if (!LeitorNotificacoes) return vazio;
   await desfazerAlertasDeCotacao(db);
   const fila = pendentesNativas();
@@ -255,9 +329,18 @@ async function importarFila(db: SQLiteDatabase): Promise<ResultadoImportacao> {
     paraAgenda.push(s.notificacao.id);
   }
   if (paraAgenda.length) LeitorNotificacoes.remover(paraAgenda);
-  const sugestoes = todas.filter((x) => !x.boleto);
+  // pagamento de fatura: sempre dá baixa (não é gasto, então não espera revisão)
+  const faturas: ResultadoImportacao['faturas'] = [];
+  const pagas: string[] = [];
+  for (const s of todas.filter((x) => x.pagamentoFatura)) {
+    await registrarSugestao(db, s);
+    faturas.push({ cartao: s.pagamentoFatura?.cartao ?? '', cartaoId: s.pagamentoFatura?.cartaoId ?? 0, valor: s.valorCentavos });
+    pagas.push(s.notificacao.id);
+  }
+  if (pagas.length) LeitorNotificacoes.remover(pagas);
+  const sugestoes = todas.filter((x) => !x.boleto && !x.pagamentoFatura);
 
-  if (!(await lancarAutomatico(db))) return { feitos: [], boletos };
+  if (!(await lancarAutomatico(db))) return { feitos: [], boletos, faturas };
   const feitos: Importado[] = [];
   const lancadas: string[] = [];
   for (const s of sugestoes) {
@@ -268,7 +351,7 @@ async function importarFila(db: SQLiteDatabase): Promise<ResultadoImportacao> {
     lancadas.push(s.notificacao.id);
   }
   if (lancadas.length) LeitorNotificacoes.remover(lancadas);
-  return { feitos, boletos };
+  return { feitos, boletos, faturas };
 }
 
 /**

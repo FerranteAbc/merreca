@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { mostrarToast } from '../../components/Toast';
 import { gerarRecorrentes } from '../../db/extras';
-import { avisarForaDoPadrao, avisarLancamentosNoCelular, avisarParaConfirmar, pedirPermissao, reagendarAvisos } from '../../utils/notificacoes';
+import { avisarForaDoPadrao, avisarLancamentosNoCelular, avisarParaConfirmar, pedirPermissao, reagendarAvisos, avisarFaturaPaga } from '../../utils/notificacoes';
 import { sincronizarAgenda } from '../../utils/agendaCelular';
 import { verificarConquistas } from '../../db/conquistas';
 import { avaliarDesafios } from '../../db/desafios';
@@ -61,6 +61,10 @@ export default function TabsLayout() {
           mostrarToast(r.boletos.length === 1 ? `${r.boletos[0].titulo} anotado na Agenda` : `${r.boletos.length} boletos anotados na Agenda`);
           avisarParaConfirmar(db, r.boletos.map((b) => ({ descricao: b.titulo, valor: b.valor })));
         }
+        if (r?.faturas.length) {
+          mostrarToast(r.faturas.length === 1 ? `Pagamento da fatura do ${r.faturas[0].cartao} anotado` : `${r.faturas.length} pagamentos de fatura anotados`);
+          avisarFaturaPaga(db, r.faturas);
+        }
         // agenda do celular (Google Agenda): escreve vencimentos e lê boletos anotados lá
         const daAgenda = disfarce ? 0 : await sincronizarAgenda(db);
         if (daAgenda) mostrarToast(daAgenda === 1 ? '1 conta da sua agenda entrou na Agenda do app' : `${daAgenda} contas da sua agenda entraram no app`);
@@ -71,7 +75,7 @@ export default function TabsLayout() {
               : `${lidas.length} lançamentos dos bancos adicionados`,
           );
         if (lidas.length) avisarLancamentosNoCelular(db, lidas);
-        if (n > 0 || lidas.length || r?.boletos.length || daAgenda) avisarMudancaDeDados();
+        if (n > 0 || lidas.length || r?.boletos.length || r?.faturas.length || daAgenda) avisarMudancaDeDados();
         // conquistas novas: comemora e mostra os prêmios
         // desafio da semana: fecha o que terminou e comemora
         const fechados = await avaliarDesafios(db).catch(() => []);

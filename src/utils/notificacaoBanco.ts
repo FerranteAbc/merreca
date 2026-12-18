@@ -11,6 +11,8 @@ export type CompraLida = {
   confirmar?: boolean;
   /** boleto novo (DDA): vai para a Agenda, com o vencimento quando o aviso diz */
   boleto?: { vencimento: string | null };
+  /** "Recebemos seu pagamento": você pagou a fatura do cartão. Dá baixa na fatura, não é compra. */
+  pagamentoFatura?: true;
 };
 
 /** Acima disso nada é lançado sem você conferir: um aviso mal lido não vira um gasto absurdo. */
@@ -24,6 +26,12 @@ const MOVIMENTO =
   /compra|pagamento|pago|paga\b|pagou|pix|transfer|\bted\b|\bdoc\b|debit|aprovad|saque|sacou|recebeu|recebid|deposit|caiu na sua conta|gasto|assinatura|cobranca|parcela|enviou|enviad/;
 // boleto que chegou para pagar (DDA): vira um lançamento para você confirmar quando pagar
 const BOLETO_NOVO = /novo boleto|boleto (?:novo|disponivel|chegou|registrado|para pagar|a pagar)|\bdda\b/;
+
+// o banco do cartão confirmando que a fatura foi paga ("Recebemos seu pagamento no valor de R$ 1.600,00")
+const PAGAMENTO_FATURA =
+  /recebemos (?:o )?(?:seu )?pagamento|seu pagamento (?:de r\$ ?[\d.,]+ |no valor de r\$ ?[\d.,]+ )?(?:foi )?(?:recebido|confirmado|processado|creditado)|pagamento (?:d[ae] )?(?:sua )?fatura|fatura (?:foi )?paga|pagamento do (?:seu )?cartao|pagamento (?:recebido|confirmado|processado) (?:no|do|para o) (?:seu )?cartao/;
+// ...mas lembrete, agendamento ou atraso não são pagamento feito
+const FATURA_NAO_PAGA = /\bvence|vencimento|lembrete|agendad|programad|atras|em aberto|pendente|nao (?:foi|identificamos|recebemos|conseguimos)|recusad|minimo|parcelar|parcelamento/;
 
 // avisos que têm "R$" mas não são uma compra ou entrada de dinheiro
 const IGNORAR =
@@ -48,6 +56,7 @@ export function lerNotificacaoBanco(titulo: string, texto: string): CompraLida |
   const n = normalizar(completo);
   if (MERCADO.test(n)) return null;
   if (BOLETO_NOVO.test(n) && !/\bpago\b|pagamento (?:realizado|efetuado|confirmado)/.test(n)) return lerBoletoNovo(titulo, texto, completo);
+  if (PAGAMENTO_FATURA.test(n) && !FATURA_NAO_PAGA.test(n)) return lerPagamentoFatura(completo);
   if (IGNORAR.test(n)) return null;
 
   const mValor = completo.match(/R\$\s?(\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2})/);
@@ -76,6 +85,14 @@ export function lerNotificacaoBanco(titulo: string, texto: string): CompraLida |
   // nome do próprio cartão não é loja ("Nubank Mastercard Gold")
   if (/^(?:nubank|nu|inter|itau|bradesco|santander|c6|caixa|picpay|mercado pago)?\s*(?:visa|mastercard|master|elo|amex)\b/i.test(estabelecimento)) estabelecimento = '';
   return { tipo, valorCentavos, estabelecimento, credito, confirmar: valorCentavos > LIMITE_AUTOMATICO_CENTAVOS || undefined };
+}
+
+function lerPagamentoFatura(completo: string): CompraLida | null {
+  const mValor = completo.match(/R\$\s?(\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2})/);
+  if (!mValor) return null;
+  const valorCentavos = Math.round(Number(mValor[1].replace(/\./g, '').replace(',', '.')) * 100);
+  if (!(valorCentavos > 0)) return null;
+  return { tipo: 'despesa', valorCentavos, estabelecimento: 'Pagamento de fatura', credito: true, pagamentoFatura: true };
 }
 
 /** "Você tem um novo boleto" / "MIDWAY - R$ 60,00": quem cobra vem antes do valor. */
