@@ -1,5 +1,7 @@
 # Merreca
 
+**Em breve na Google Play. Hoje roda como APK no Android.**
+
 > Cuidando de cada merreca. App mobile de controle de gastos feito com **segurança desde o projeto**.
 
 ![Boas-vindas do Merreca: as quatro telas de apresentação](docs/telas-abertura.png)
